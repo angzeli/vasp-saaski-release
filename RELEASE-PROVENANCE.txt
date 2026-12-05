@@ -1,0 +1,44 @@
+SAASKI public source distribution
+
+Original software version   0.9.0
+Original release tag        v0.9.0
+Original source commit      d28fd070f516c08a3114b9859973629c5ced91e8
+Original release date       2026-12-03
+Original source SHA-256     f19054e1a06e6304c62bed2df23150e260becff3d83f6a2bcb3b27be4a8493b7
+Versioned software archive  https://doi.org/10.5281/zenodo.24793426
+All software versions       https://doi.org/10.5281/zenodo.24648969
+Associated preprint (v1)    https://doi.org/10.26434/chemrxiv.15012987/v1
+
+Distribution scope
+The Makefile, src/, include/, scripts/, tests/ and bench/ come from the
+tagged commit. Their file contents and executable modes have been preserved.
+The numerical implementation is byte-for-byte identical. This distribution
+supplies user guides, current citation metadata and technical contracts at
+the paths used by the software. Scientific records remain in the versioned
+archive, including the results documents (docs/RESULTS-*.md) cited in source
+comments. The public repository has its own Git history.
+
+Source digest
+Run scripts/source-digest.sh from the distribution. The released procedure
+sorts the names of Makefile, include/*.h and src/*.{c,h,m,metal} in C locale,
+hashes each file's bytes, and hashes the resulting lines of the form
+"<lowercase SHA-256> <relative path>" including their terminating newlines.
+The digest above matches both the original Git blobs and this distribution.
+It identifies the library source inputs. Linked objects, third-party libraries
+and build options have separate identities.
+
+Build identity
+The Makefile uses the building checkout's Git HEAD by default (unknown if
+unavailable). Its dirty flag covers src/, include/, Makefile and the digest
+script. build/source-identity records the commit, digest and dirty flag as
+its first three fields, followed by the build defaults. Rank reports embed
+that build identity and the version from include/vmb.h. The single-process
+text report retains its legacy vmb.version=0.5 field. Use the per-rank JSON
+report to identify the software build.
+
+For a managed relink, pass the three values from the actual build to the
+manifest writer. The writer accepts them as arguments and separately records
+the executable and library hashes. The runner's v1 manifest uses the backend
+name vasp-metal-backend. Rank reports from v0.9.0 use vasp-saaski. The
+original source commit above identifies the tagged export. A build in the
+independent distribution records the distribution checkout's own Git HEAD.

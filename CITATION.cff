@@ -1,0 +1,45 @@
+cff-version: 1.2.0
+message: "Please cite this software version and the associated ChemRxiv preprint when using SAASKI in research."
+title: "vasp-saaski: kernel-library interposition for VASP on Apple Silicon"
+type: software
+authors:
+  - family-names: Li
+    given-names: Angze
+    affiliation: Imperial College London
+    orcid: "https://orcid.org/0009-0007-9274-1613"
+version: 0.9.0
+doi: "10.5281/zenodo.24793426"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24648969"
+    description: "Zenodo concept DOI for all software versions"
+date-released: 2026-12-03
+license: MIT
+repository-code: "https://github.com/angzeli/vasp-saaski-release"
+abstract: >-
+  A link-time interposer for VASP 6.6.1 on Apple Silicon that routes VASP's BLAS
+  and FFTW calls to a library chosen per call by fixed rules, without changing
+  VASP. On a MacBook Pro (M3 Max), converged HSE06 calculations reach their
+  solution 1.23x to 2.58x faster than an OpenBLAS and FFTW starting point, and
+  1.22x to 2.50x faster on a Mac mini (M5 Pro) with the same rules. The
+  versioned software archive holds the underlying benchmark records. Users
+  supply their own licensed VASP build and PAW datasets.
+references:
+  - type: article
+    authors:
+      - family-names: Li
+        given-names: Angze
+    title: "Source-Unmodified Acceleration on Apple Silicon via Kernel-Library Interposition (SAASKI): Faster Hybrid-DFT Calculations with VASP"
+    journal: ChemRxiv
+    year: 2026
+    doi: "10.26434/chemrxiv.15012987/v1"
+keywords:
+  - VASP
+  - Apple Silicon
+  - hybrid DFT
+  - HSE06
+  - BLAS
+  - FFT
+  - Accelerate
+  - library interposition
+  - benchmarking

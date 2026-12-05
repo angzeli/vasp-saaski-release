@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.26434/chemrxiv.15012987/v1"><img src="https://img.shields.io/badge/Preprint-ChemRxiv-B45309?style=flat-square" alt="ChemRxiv"></a>
-  <a href="https://doi.org/10.5281/zenodo.24648969"><img src="https://img.shields.io/badge/Software-Zenodo-1682D4?style=flat-square" alt="Zenodo"></a>
+  <a href="https://doi.org/10.5281/zenodo.24793426"><img src="https://img.shields.io/badge/Software-Zenodo-1682D4?style=flat-square" alt="SAASKI v0.9.0 on Zenodo"></a>
   <a href="https://github.com/angzeli/vasp-saaski-publication"><img src="https://img.shields.io/badge/Publication-GitHub-24292F?style=flat-square&logo=github" alt="Publication"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6B7280?style=flat-square" alt="License"></a>
 </p>
@@ -19,58 +19,69 @@
 
 ## Overview
 
-SAASKI is an open-source numerical acceleration framework for VASP on Apple Silicon. It employs kernel-library interposition to selectively route BLAS and FFT operations to alternative numerical libraries, reuse FFT plans, and exploit hardware-specific numerical capabilities without modifying VASP's source code.
+SAASKI v0.9.0 accelerates VASP 6.6.1 on Apple Silicon by choosing a numerical library for individual BLAS calls and reusing FFT plans. You build `libvmb.a` from this distribution and relink it with your existing VASP objects. Reference and accelerated calculations can use the same VASP source, inputs and potentials.
 
-This repository is the official software distribution repository for SAASKI. It is intended to host reviewed software releases, user documentation, numerical validation tools, and reproducibility materials.
+The release supports native macOS arm64 builds of standard VASP (`std`) and Γ-only VASP (`gam`). CPU routing uses OpenBLAS and Apple Accelerate. Optional FFT backends include Arm Performance Libraries and a separately built FFTW library. Per-rank reports record which routes ran, and comparison tools check results against a reference. An experimental Metal ZGEMM path is available for validation. The measured VASP speedups come from the CPU configuration.
 
-> [!IMPORTANT]
-> SAASKI is an independent, unofficial project and is not affiliated with or endorsed by VASP Software GmbH. A valid VASP licence and a separately obtained VASP installation are required. No licensed VASP source code, executables, or PAW datasets are distributed.
+## Quick start
 
-## Design Principles
+From the root of this distribution, with the documented toolchain installed and a licensed VASP object build available, build SAASKI and relink it privately. Replace the object-directory path with your own. The final directory must be new.
 
-- **Source-unmodified:** No modification of VASP source code.
-- **Hardware-aware:** Numerical kernel selection informed by the characteristics of Apple Silicon.
-- **Numerically validated:** Performance improvements evaluated alongside numerical agreement with reference calculations.
-- **Evidence-driven:** Optimisation decisions supported by controlled benchmarks and reproducible measurements.
-- **Release-oriented:** Reviewed software snapshots rather than ongoing experimental development.
+```sh
+make -j1 all
+mkdir -p private
+scripts/relink-vasp.sh /path/to/licensed/vasp/build/std private/relink-std
+```
 
-## Releases
+This produces `private/relink-std/vasp_std_vmb`. The default build enables CPU routing and the FFT plan cache. For a port-specific toolchain, pass the same port root to the build and relink steps. For a first calculation, run matched inputs and inspect the per-rank library counts. [Installation](docs/INSTALLATION.md) · [Running and verifying a calculation](docs/USAGE.md)
 
-This repository is being prepared for its initial software release.
+## Measured performance
 
-Previously archived SAASKI software versions are available through [Zenodo](https://doi.org/10.5281/zenodo.24648969).
+On two converged HSE06 workloads, the measured CPU configuration gave **1.23–2.58× speedup on M3 Max** and **1.22–2.50× on M5 Pro** relative to an OpenBLAS/FFTW baseline. The paired runs took the same number of electronic steps. These measurements enabled ArmPL FFT, selected FFTW plans and the tiny DGEMV kernel in addition to the default routes. The benchmark guide gives the cases, fixed-work and PBE results, numerical tolerances and energy measurements. [Benchmarks and evidence](docs/BENCHMARKS.md)
 
-Software releases are versioned independently of the associated manuscript.
+## Documentation
 
-## Publication
+| To | Read |
+| --- | --- |
+| Match the compiler and libraries to your VASP build | [Installation](docs/INSTALLATION.md) |
+| Relink, launch, inspect runtime evidence and compare results | [Usage](docs/USAGE.md) |
+| Select BLAS and FFT routes or calibrate another host | [Configuration](docs/CONFIGURATION.md) |
+| Check supported workloads, memory-pressure risks and GPU precision | [Limitations](docs/LIMITATIONS.md) · [Precision policy](docs/PRECISION.md) |
+| Integrate a managed runner or consume rank reports | [Runner and manifest contract](docs/CONTRACT-v0.3.md) |
+| Identify this distribution and the source of a build | [Changelog](CHANGELOG.md) · [Release provenance](RELEASE-PROVENANCE.txt) |
 
-Angze Li.
+## Repository tree
 
-**Source-Unmodified Acceleration on Apple Silicon via Kernel-Library Interposition (SAASKI): Faster Hybrid-DFT Calculations with VASP.**
+```text
+vasp-saaski-release/
+├── README.md
+├── LICENSE
+├── .gitignore
+├── CITATION.cff
+├── CHANGELOG.md
+├── RELEASE-PROVENANCE.txt
+├── Makefile
+├── src/                       9 files
+├── include/                   1 public header
+├── scripts/                  14 tools and shims
+├── tests/                    32 tests and fixtures, including zgemm_guard/
+├── bench/                     3 replay programs and 1 synthetic shape set
+└── docs/
+    ├── INSTALLATION.md
+    ├── USAGE.md
+    ├── CONFIGURATION.md
+    ├── BENCHMARKS.md
+    ├── LIMITATIONS.md
+    ├── CONTRACT-v0.3.md
+    └── PRECISION.md
+```
 
-ChemRxiv, 2026.
+## Publication and citation
 
-https://doi.org/10.26434/chemrxiv.15012987/v1
+**Software.** Cite Angze Li, *vasp-saaski: kernel-library interposition for VASP on Apple Silicon*, v0.9.0 (2026). The versioned archive contains the original software and the benchmark records for both hosts. [Zenodo v0.9.0](https://doi.org/10.5281/zenodo.24793426) · [Citation metadata](CITATION.cff)
 
-The manuscript, supporting information, and supplementary benchmark data are available in the [SAASKI publication repository](https://github.com/angzeli/vasp-saaski-publication).
+**Manuscript.** Angze Li, *Source-Unmodified Acceleration on Apple Silicon via Kernel-Library Interposition (SAASKI): Faster Hybrid-DFT Calculations with VASP*. ChemRxiv v1 (2026). The preprint and its supporting information describe the M3 Max study. [ChemRxiv](https://doi.org/10.26434/chemrxiv.15012987/v1) · [Supporting information (PDF)](https://github.com/angzeli/vasp-saaski-publication/blob/10d83009e714a64e54a8bad55b290797ae11c301/chemrxiv-v1/supporting-information.pdf)
 
-## Citation
+## License and independence
 
-If you use SAASKI in your research, please cite the corresponding publication and the specific archived software version used in your calculations.
-
-## Related Repositories
-
-- [vasp-saaski-publication](https://github.com/angzeli/vasp-saaski-publication) — Manuscript, supporting information, and supplementary research data.
-- [vasp-6.6.1-macos-arm64-port](https://github.com/angzeli/vasp-6.6.1-macos-arm64-port) — Native VASP compilation and execution infrastructure for Apple Silicon.
-
-## License
-
-The original SAASKI software and associated documentation are released under the [MIT License](LICENSE).
-
-Third-party software and numerical libraries remain subject to their respective licensing terms.
-
-The MIT License does not grant any rights to VASP software, source code, executables, or PAW datasets.
-
-## Author
-
-[Angze Li](https://github.com/angzeli)
+SAASKI is an independent, unofficial project with no affiliation with or endorsement from VASP Software GmbH. The MIT License covers SAASKI's original code and documentation. VASP requires a separate licence. Users supply their own VASP source or objects, executables, and PAW/POTCAR datasets and keep relinked binaries private. Third-party numerical libraries retain their own terms. [MIT License](LICENSE)
