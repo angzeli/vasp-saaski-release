@@ -1,0 +1,163 @@
+# =============================================================================
+# SAASKI release repository
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Approved top-level release files and directories
+# -----------------------------------------------------------------------------
+
+/*
+
+!/.gitignore
+!/README.md
+!/LICENSE
+!/CITATION.cff
+!/CHANGELOG.md
+!/Makefile
+!/RELEASE-PROVENANCE.txt
+
+!/src/
+!/include/
+!/scripts/
+!/tests/
+!/bench/
+!/examples/
+!/docs/
+
+# -----------------------------------------------------------------------------
+# Private development and local configuration
+# -----------------------------------------------------------------------------
+
+private/
+scratch/
+development/
+worktrees/
+drafts/
+internal/
+
+.env
+.env.*
+*.local
+*.private
+*.pem
+*.key
+
+.claude/
+.codex/
+CLAUDE.md
+AGENTS.md
+
+# -----------------------------------------------------------------------------
+# Licensed VASP material
+# -----------------------------------------------------------------------------
+
+POTCAR*
+*.potcar
+
+*.F
+*.f
+*.F90
+*.f90
+
+# SAASKI's original Fortran ABI tests.
+!/tests/*.f90
+
+vasp
+vasp_std
+vasp_gam
+vasp_ncl
+vasp_*_vmb
+
+# -----------------------------------------------------------------------------
+# Build products and compiled binaries
+# -----------------------------------------------------------------------------
+
+build/
+bin/
+dist/
+
+*.o
+*.a
+*.so
+*.dylib
+*.mod
+*.metallib
+*.air
+*.dSYM/
+
+relink.txt
+
+# -----------------------------------------------------------------------------
+# Calculation inputs and outputs
+# -----------------------------------------------------------------------------
+
+INCAR
+POSCAR
+KPOINTS
+KPOINTS_OPT
+
+OUTCAR
+OSZICAR
+CONTCAR
+WAVECAR
+CHGCAR
+CHG
+EIGENVAL
+DOSCAR
+IBZKPT
+PCDAT
+XDATCAR
+PROCAR
+REPORT
+vasprun.xml
+vaspout.h5
+
+RUN_METADATA.txt
+
+# -----------------------------------------------------------------------------
+# Runtime evidence, telemetry and logs
+# -----------------------------------------------------------------------------
+
+*.log
+*.tmp
+
+vmb-report*.txt
+vmb-reports/
+vmb-evidence.json
+vmb-telemetry*.tsv
+
+# -----------------------------------------------------------------------------
+# Archives
+# -----------------------------------------------------------------------------
+
+*.tar
+*.tar.gz
+*.tar.bz2
+*.tar.xz
+*.tgz
+*.zip
+*.7z
+
+# -----------------------------------------------------------------------------
+# Python
+# -----------------------------------------------------------------------------
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# -----------------------------------------------------------------------------
+# Editors and operating systems
+# -----------------------------------------------------------------------------
+
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
