@@ -14,7 +14,7 @@ binary="$saaski/private/relink-std/vasp_std_vmb"
 
 For a Γ-only calculation, use `build/gam` and a different output directory. The script names both executables `vasp_std_vmb`. Keep each executable with its link log and `relink.txt`, which records the object directory, toolchain and library digests.
 
-The default relink uses OpenBLAS and FFTW. The interposer selects Accelerate for eligible BLAS calls and reuses eligible FFT plans. If the build used `PORT_ROOT`, pass `--port-root "$port"` first. For a private FFTW or ArmPL shim prefix, add `--fftw-prefix "$prefix"` before the object directory. See [Configuration](CONFIGURATION.md) for runtime settings and build defaults.
+The default relink uses OpenBLAS and FFTW. The interposer selects Accelerate for eligible BLAS calls and reuses eligible FFT plans. If the build used `PORT_ROOT`, pass `--port-root "$port"` first. For a private FFTW or ArmPL shim prefix, add `--fftw-prefix "$prefix"` before the object directory. For a fixed-library reference without the interposer, `--direct-accelerate` or `--direct-openblas` after any `--port-root` links VASP directly to that BLAS library. See [Configuration](CONFIGURATION.md) for runtime settings and build defaults.
 
 ## Run standalone and inspect the CPU routes
 
@@ -63,9 +63,9 @@ The companion VASP port can select the executable through a reviewed manifest. B
 port=/absolute/path/to/vasp-port
 aggregator=/absolute/path/to/installed/vmb_evidence.py
 read -r commit digest dirty defaults < build/source-identity
-python3 -B scripts/make-binary-manifest.py --port-root "$port" --name saaski-090-std \
+python3 -B scripts/make-binary-manifest.py --port-root "$port" --name saaski-0100-std \
     --relink-dir private/relink-std --variant std --mode off --check 0 \
     --aggregator "$aggregator" --source-commit "$commit" --source-digest "$digest" --source-dirty "$dirty"
 ```
 
-Inspect `private/binary-manifests/saaski-090-std.json` in the port checkout. Select it with `--binary std --binary-manifest saaski-090-std` on the port's `run-vasp.sh`. The runner sets the `VMB_*` environment from the manifest and writes `RUN_METADATA.txt`, `vmb-reports/` and `vmb-evidence.json`. Put custom CPU routes or FFT selection into the build defaults for a managed binary. Match the manifest variant to its original object directory. [Runner and report contract](CONTRACT-v0.3.md)
+Inspect `private/binary-manifests/saaski-0100-std.json` in the port checkout. Select it with `--binary std --binary-manifest saaski-0100-std` on the port's `run-vasp.sh`. The runner sets the `VMB_*` environment from the manifest and writes `RUN_METADATA.txt`, `vmb-reports/` and `vmb-evidence.json`. Put custom CPU routes or FFT selection into the build defaults for a managed binary. Match the manifest variant to its original object directory. [Runner and report contract](CONTRACT-v0.3.md)

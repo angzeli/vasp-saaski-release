@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.10.0 (8 December 2026)
+
+- The library behaves as in v0.9.0. `scripts/relink-vasp.sh --direct-openblas` links VASP to OpenBLAS without `libvmb.a`, for a fixed-library reference build. [Usage](docs/USAGE.md)
+- On the M5 Pro, the measured configuration was compared with the best fixed-library build, VASP linked directly to Accelerate and a NEON-enabled FFTW. SAASKI was 1.46× and 1.025× faster on the two converged HSE06 workloads and 1.01–1.42× faster on fixed-work HSE06. The fixed build was faster on three PBE single points, by up to 1.32×. [Measurements](docs/BENCHMARKS.md#against-a-fixed-library-build)
+- Sending every DGEMV to Accelerate was 1.34× faster than the default route on two Γ-only PBE single points on the M5 Pro. It was tested after the fact on those cases, and the default route is unchanged. [Limitations](docs/LIMITATIONS.md#routing-defaults)
+- A converged HSE06 speedup for 16-atom GaN, a material outside the oxide series, was predicted before its accelerated runs: 1.759× predicted and 1.753× measured. [Measurements](docs/BENCHMARKS.md#a-prospective-prediction)
+- From this version the software archive on Zenodo holds this distribution alone. The results documents, tables and VASP outputs of every version are in a separate archive of benchmark records. [Benchmark records](https://doi.org/10.5281/zenodo.24988868) · [Release provenance](RELEASE-PROVENANCE.txt)
+
 ## v0.9.0 (3 December 2026)
 
 - The CPU routing configuration measured on M3 Max was also evaluated on M5 Pro with standard and Γ-only VASP 6.6.1. Recalibrating on the M5 Pro gave comparable HSE06 timings and slowed two PBE cases. [Measurements and configurations](docs/BENCHMARKS.md)

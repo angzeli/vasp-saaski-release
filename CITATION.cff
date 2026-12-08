@@ -7,13 +7,13 @@ authors:
     given-names: Angze
     affiliation: Imperial College London
     orcid: "https://orcid.org/0009-0007-9274-1613"
-version: 0.9.0
-doi: "10.5281/zenodo.24793426"
+version: 0.10.0
+doi: "10.5281/zenodo.24861825"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.24648969"
     description: "Zenodo concept DOI for all software versions"
-date-released: 2026-12-03
+date-released: 2026-12-08
 license: MIT
 repository-code: "https://github.com/angzeli/vasp-saaski-release"
 abstract: >-
@@ -21,8 +21,12 @@ abstract: >-
   and FFTW calls to a library chosen per call by fixed rules, without changing
   VASP. On a MacBook Pro (M3 Max), converged HSE06 calculations reach their
   solution 1.23x to 2.58x faster than an OpenBLAS and FFTW starting point, and
-  1.22x to 2.50x faster on a Mac mini (M5 Pro) with the same rules. The
-  versioned software archive holds the underlying benchmark records. Users
+  1.22x to 2.50x faster on a Mac mini (M5 Pro) with the same rules. Against the
+  best fixed-library build without the interposer, they are 1.025x to 1.46x
+  faster on the M5 Pro. From
+  v0.10.0 the versioned software archive holds this distribution; the benchmark
+  records of every version are archived separately (doi:10.5281/zenodo.24988868).
+  Users
   supply their own licensed VASP build and PAW datasets.
 references:
   - type: article
@@ -33,6 +37,13 @@ references:
     journal: ChemRxiv
     year: 2026
     doi: "10.26434/chemrxiv.15012987/v1"
+  - type: data
+    authors:
+      - family-names: Li
+        given-names: Angze
+    title: "SAASKI benchmark records: results documents, extracted data and VASP outputs"
+    year: 2026
+    doi: "10.5281/zenodo.24988868"
 keywords:
   - VASP
   - Apple Silicon

@@ -16,6 +16,8 @@ These are the stock Makefile defaults. With `VMB_MODE=off`, CPU routing and the 
 
 The tiny path accepts matrices of at most 16,384 doubles, `N` or `T` operations, nonzero alpha, and vector increments of 1 or 2. Other calls follow their usual CPU route. The published accelerated configuration used `kernel`, corresponding to the Make option `DGEMV_TINY_DEFAULT=3`. [Benchmark configurations](BENCHMARKS.md)
 
+The default DGEMV route is not the fastest everywhere. On the M5 Pro, `all` was 1.34× faster than `stride+small` on two Γ-only PBE single points, built in with `DGEMV_ROUTE_DEFAULT=0`. It was not tested with `vasp_std`, where the default was chosen. [Routing defaults](LIMITATIONS.md#routing-defaults)
+
 ## FFT plans and libraries
 
 The link step selects the primary FFT library. The default relink uses the port's Homebrew FFTW. Use `--fftw-prefix` for a compatible private FFTW installation or the ArmPL FFT-only shim. ArmPL ignores FFTW planner flags and wisdom. [Installation](INSTALLATION.md)

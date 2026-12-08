@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.26434/chemrxiv.15012987/v1"><img src="https://img.shields.io/badge/Preprint-ChemRxiv-B45309?style=flat-square" alt="ChemRxiv"></a>
-  <a href="https://doi.org/10.5281/zenodo.24793426"><img src="https://img.shields.io/badge/Software-Zenodo-1682D4?style=flat-square" alt="SAASKI v0.9.0 on Zenodo"></a>
+  <a href="https://doi.org/10.5281/zenodo.24861825"><img src="https://img.shields.io/badge/Software-Zenodo-1682D4?style=flat-square" alt="SAASKI v0.10.0 on Zenodo"></a>
   <a href="https://github.com/angzeli/vasp-saaski-publication"><img src="https://img.shields.io/badge/Publication-GitHub-24292F?style=flat-square&logo=github" alt="Publication"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6B7280?style=flat-square" alt="License"></a>
 </p>
@@ -19,7 +19,7 @@
 
 ## Overview
 
-SAASKI v0.9.0 accelerates VASP 6.6.1 on Apple Silicon by choosing a numerical library for individual BLAS calls and reusing FFT plans. You build `libvmb.a` from this distribution and relink it with your existing VASP objects. Reference and accelerated calculations can use the same VASP source, inputs and potentials.
+SAASKI v0.10.0 accelerates VASP 6.6.1 on Apple Silicon by choosing a numerical library for individual BLAS calls and reusing FFT plans. You build `libvmb.a` from this distribution and relink it with your existing VASP objects. Reference and accelerated calculations can use the same VASP source, inputs and potentials.
 
 The release supports native macOS arm64 builds of standard VASP (`std`) and Γ-only VASP (`gam`). CPU routing uses OpenBLAS and Apple Accelerate. Optional FFT backends include Arm Performance Libraries and a separately built FFTW library. Per-rank reports record which routes ran, and comparison tools check results against a reference. An experimental Metal ZGEMM path is available for validation. The measured VASP speedups come from the CPU configuration.
 
@@ -37,7 +37,7 @@ This produces `private/relink-std/vasp_std_vmb`. The default build enables CPU r
 
 ## Measured performance
 
-On two converged HSE06 workloads, the measured CPU configuration gave **1.23–2.58× speedup on M3 Max** and **1.22–2.50× on M5 Pro** relative to an OpenBLAS/FFTW baseline. The paired runs took the same number of electronic steps. These measurements enabled ArmPL FFT, selected FFTW plans and the tiny DGEMV kernel in addition to the default routes. The benchmark guide gives the cases, fixed-work and PBE results, numerical tolerances and energy measurements. [Benchmarks and evidence](docs/BENCHMARKS.md)
+On two converged HSE06 workloads, the measured CPU configuration gave **1.23–2.58× speedup on M3 Max** and **1.22–2.50× on M5 Pro** relative to an OpenBLAS/FFTW baseline. The paired runs took the same number of electronic steps. Against the best fixed-library build, VASP linked directly to Accelerate and a NEON-enabled FFTW without SAASKI, the same configuration was **1.025–1.46× faster on M5 Pro** on those workloads. That build was faster on three PBE single points. These measurements enabled ArmPL FFT, selected FFTW plans and the tiny DGEMV kernel in addition to the default routes. The benchmark guide gives the cases, fixed-work and PBE results, numerical tolerances and energy measurements. [Benchmarks and evidence](docs/BENCHMARKS.md)
 
 ## Documentation
 
@@ -78,7 +78,9 @@ vasp-saaski-release/
 
 ## Publication and citation
 
-**Software.** Cite Angze Li, *vasp-saaski: kernel-library interposition for VASP on Apple Silicon*, v0.9.0 (2026). The versioned archive contains the original software and the benchmark records for both hosts. [Zenodo v0.9.0](https://doi.org/10.5281/zenodo.24793426) · [Citation metadata](CITATION.cff)
+**Software.** Cite Angze Li, *vasp-saaski: kernel-library interposition for VASP on Apple Silicon*, v0.10.0 (2026). From v0.10.0 the versioned archive holds this distribution alone. [Zenodo v0.10.0](https://doi.org/10.5281/zenodo.24861825) · [Citation metadata](CITATION.cff)
+
+**Data.** The results documents, extracted tables and VASP outputs of every version are archived separately. [Benchmark records](https://doi.org/10.5281/zenodo.24988868)
 
 **Manuscript.** Angze Li, *Source-Unmodified Acceleration on Apple Silicon via Kernel-Library Interposition (SAASKI): Faster Hybrid-DFT Calculations with VASP*. ChemRxiv v1 (2026). The preprint and its supporting information describe the M3 Max study. [ChemRxiv](https://doi.org/10.26434/chemrxiv.15012987/v1) · [Supporting information (PDF)](https://github.com/angzeli/vasp-saaski-publication/blob/10d83009e714a64e54a8bad55b290797ae11c301/chemrxiv-v1/supporting-information.pdf)
 

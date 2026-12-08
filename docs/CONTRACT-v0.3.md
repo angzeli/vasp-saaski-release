@@ -1,6 +1,6 @@
 # Managed MPI execution and per-rank evidence
 
-This is the runner and evidence contract used by SAASKI v0.9.0. The filename and the v1 schema names are compatibility interfaces. For a worked launch and comparison, see the [usage guide](USAGE.md).
+This is the runner and evidence contract used by SAASKI v0.10.0. The filename and the v1 schema names are compatibility interfaces. For a worked launch and comparison, see the [usage guide](USAGE.md).
 
 ## A. Per-rank report route (`libvmb`)
 

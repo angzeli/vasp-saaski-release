@@ -1,22 +1,27 @@
 SAASKI public source distribution
 
-Original software version   0.9.0
-Original release tag        v0.9.0
-Original source commit      d28fd070f516c08a3114b9859973629c5ced91e8
-Original release date       2026-12-03
-Original source SHA-256     f19054e1a06e6304c62bed2df23150e260becff3d83f6a2bcb3b27be4a8493b7
-Versioned software archive  https://doi.org/10.5281/zenodo.24793426
+Original software version   0.10.0
+Original release tag        v0.10.0
+Original source commit      7945a71f51d0d6f6dcb40ac44bb6d955470c239c
+Original release date       2026-12-08
+Original source SHA-256     80385b1b797bb6aed3cbb92cfefe62709f6e9c782f4ed7289e70b6744a20abd0
+Versioned software archive  https://doi.org/10.5281/zenodo.24861825
+Benchmark records           https://doi.org/10.5281/zenodo.24988868
 All software versions       https://doi.org/10.5281/zenodo.24648969
 Associated preprint (v1)    https://doi.org/10.26434/chemrxiv.15012987/v1
 
 Distribution scope
 The Makefile, src/, include/, scripts/, tests/ and bench/ come from the
-tagged commit. Their file contents and executable modes have been preserved.
-The numerical implementation is byte-for-byte identical. This distribution
-supplies user guides, current citation metadata and technical contracts at
-the paths used by the software. Scientific records remain in the versioned
-archive, including the results documents (docs/RESULTS-*.md) cited in source
-comments. The public repository has its own Git history.
+tagged commit. Their file contents and executable modes have been
+preserved. The numerical implementation is byte-for-byte identical. This
+distribution supplies user guides, current citation metadata and technical
+contracts at the paths used by the software. Scientific records are kept
+outside it, in a separate archive of benchmark records: the results
+documents (docs/RESULTS-*.md) cited in source comments, and the benchmark
+data of every version. From v0.10.0 the versioned software archive holds
+this distribution alone. The software archives up to v0.9.0 hold the
+development repository, records included. The public repository has its
+own Git history.
 
 Source digest
 Run scripts/source-digest.sh from the distribution. The released procedure

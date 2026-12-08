@@ -9,12 +9,15 @@
 # looks for that name and checks its --variant against OBJECT_DIR, which relink.txt
 # records.
 #
-# usage: scripts/relink-vasp.sh [--port-root PORT_ROOT] [--direct-accelerate] [--fftw-prefix PREFIX]
-#                               [--fft-select FILE] [--routing-table FILE] OBJECT_DIR NEW_OUTPUT_DIR
+# usage: scripts/relink-vasp.sh [--port-root PORT_ROOT] [--direct-accelerate | --direct-openblas]
+#                               [--fftw-prefix PREFIX] [--fft-select FILE] [--routing-table FILE]
+#                               OBJECT_DIR NEW_OUTPUT_DIR
 #   --direct-accelerate  baseline for #9: no libvmb.a and no OpenBLAS on the VASP
 #                   link line; BLAS/LAPACK from Accelerate, plus
 #                   scripts/accelerate-shim.c for the complex dot functions.
 #                   ScaLAPACK still loads its own BLAS (recorded in relink.txt).
+#   --direct-openblas  no libvmb.a: BLAS/LAPACK from OpenBLAS, the library
+#                   ScaLAPACK loads too (v0.10a's fixed-library builds, #82).
 #   --fftw-prefix   link this FFTW install (PREFIX/lib/libfftw3.dylib, same
 #                   version as the port's) instead of Homebrew's, e.g. a NEON
 #                   build (v0.6); its path and library digest go in relink.txt.
@@ -38,13 +41,16 @@ set -euo pipefail
 
 port_root=
 if [[ ${1:-} == --port-root ]]; then
-    [[ $# -ge 2 ]] || { sed -n '2,36p' "$0" >&2; exit 2; }
+    [[ $# -ge 2 ]] || { sed -n '2,39p' "$0" >&2; exit 2; }
     port_root=$2
     shift 2
 fi
-direct=0
+direct=
 if [[ ${1:-} == --direct-accelerate ]]; then
-    direct=1
+    direct=accelerate
+    shift
+elif [[ ${1:-} == --direct-openblas ]]; then
+    direct=openblas
     shift
 fi
 fftw_prefix=
@@ -66,7 +72,7 @@ if [[ ${1:-} == --routing-table ]]; then
     shift 2
 fi
 if [[ $# -ne 2 ]]; then
-    sed -n '2,36p' "$0" >&2
+    sed -n '2,39p' "$0" >&2
     exit 2
 fi
 objdir=$1
@@ -110,7 +116,7 @@ fi
 mkdir "$out"  # fails if it already exists
 
 objects=("$objdir"/*.o)
-if [[ $direct == 1 ]]; then
+if [[ $direct == accelerate ]]; then
     # The executable keeps its usual name so the manifest tooling finds it.
     library=$out/accelerate-shim.o
     /usr/bin/clang -O2 -Wall -c "$root/scripts/accelerate-shim.c" -o "$library"
@@ -119,6 +125,11 @@ if [[ $direct == 1 ]]; then
     # first in the load order, or VASP silently runs OpenBLAS.
     first=(-Wl,-framework,Accelerate)
     link=("$library" -lstdc++ -L"$scalapack/lib" -lscalapack)
+elif [[ $direct == openblas ]]; then
+    # No backend object: library_sha256 records the OpenBLAS that takes its place.
+    library=$openblas/lib/libopenblas.dylib
+    first=()
+    link=(-lstdc++ -L"$scalapack/lib" -lscalapack -L"$openblas/lib" -lopenblas)
 else
     library=$root/build/libvmb.a
     first=()
@@ -138,7 +149,7 @@ fi
     for key in PORT_GCC_VERSION PORT_OPENMPI_VERSION PORT_SCALAPACK_VERSION PORT_OPENBLAS_VERSION PORT_FFTW_VERSION; do
         echo "$key=${!key}"
     done
-    echo "variant=$([[ $direct == 1 ]] && echo direct-accelerate || echo libvmb)"
+    echo "variant=${direct:+direct-}${direct:-libvmb}"
     fftw_lib=$(otool -L "$out/vasp_std_vmb" | awk '/libfftw3/ {print $1}')
     echo "fftw=$fftw_lib"
     echo "fftw_sha256=$(shasum -a 256 "$fftw_lib" | cut -d' ' -f1)"
@@ -158,7 +169,7 @@ fi
         echo "routing_table_sha256=$(shasum -a 256 "$routing_table" | cut -d' ' -f1)"
     fi
     echo "library_sha256=$(shasum -a 256 "$library" | cut -d' ' -f1)"
-    if [[ $direct == 1 ]]; then
+    if [[ -n $direct ]]; then
         # Open MPI's mpifort links with -flat_namespace, so VASP's BLAS references
         # resolve at run time by image load order, not at link time. Record that
         # order and the BLAS ScaLAPACK itself loads; which library actually ran
