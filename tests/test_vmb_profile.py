@@ -81,6 +81,19 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(result['categories'], {'BLAS gemv': 0.4, 'FFTW': 0.2, 'MPI/runtime': 0.15,
                                                 'BLAS gemm': 0.1, 'VASP own code': 0.1, 'system/other': 0.05})
 
+    def test_any_vasp_executable_is_vasp_own_code(self):
+        # The stock executables are vasp_std, vasp_gam and vasp_ncl; the relink is vasp_std_vmb.
+        for image in ('vasp_std', 'vasp_gam', 'vasp_ncl', 'vasp_std_vmb'):
+            with self.subTest(image=image), tempfile.TemporaryDirectory() as tmp:
+                self.assertEqual(vmb_profile.category('__nonl_MOD_proj1_', image), 'VASP own code')
+                report, tree = Path(tmp) / 'rank.sample.txt', Path(tmp) / 'tree.sample.txt'
+                report.write_text(REPORT.replace('vasp_std_vmb', image))
+                tree.write_text(TREE.replace('vasp_std_vmb', image))
+                self.assertEqual(vmb_profile.profile(report)['categories']['VASP own code'], 0.1)
+                gemv = vmb_profile.callers(tree, 'gemv')
+                self.assertEqual(gemv['callers'], {'vnlac0__': 0.3, 'proj1_': 0.1})
+        self.assertEqual(vmb_profile.category('main', 'vaspkit'), 'system/other')
+
     def test_rejects_other_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'other.txt'

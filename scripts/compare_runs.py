@@ -28,6 +28,15 @@ number. Not accepted for ionic relaxations.
 directly against a BLAS (v0.6, #9). It must have no backend report at all, and
 counts as an off-mode run, so the pair can be CPU A/B consistent.
 
+--force-tol EV_PER_A, --stress-tol KBAR: enforce these limits on the largest
+component difference of the final forces and stress, on single points too
+(vasp_ncl, #45: 1e-4 eV/A and 0.1 kB). Relaxations are held to RELAX_FORCE and
+RELAX_STRESS with or without them. Forces must be present; a stress that neither
+run prints is reported and not enforced on a single point.
+
+Both runs must agree on LNONCOLLINEAR and LSORBIT. --phases adds the summed
+real time of each OUTCAR timing line (POTLOK, EDDAV, LOOP+, ...) per run.
+
 Exit status: 0 VASP-verified, 3 CPU-only consistent, 4 CPU A/B consistent, 1 FAILED.
 """
 import argparse
@@ -50,6 +59,9 @@ RELAX_LATTICE = 1e-4   # Angstrom, max component difference of final lattice vec
 IONIC = re.compile(r'^\s*(\d+)\s+F=\s*(\S+)')
 INPUTS = ('INCAR', 'POSCAR', 'KPOINTS', 'POTCAR')
 STEP = re.compile(r'^\s*(DAV|RMM|CG|SDA):')
+# OUTCAR timing lines, e.g. '   POTLOK:  cpu time    0.01: real time    0.01'
+PHASE = re.compile(r'^\s*([A-Z][A-Za-z0-9+_-]*):\s+cpu time\s*[^:\s]+:\s+real time\s*(\S+)\s*$', re.M)
+SPINOR_FLAGS = ('LNONCOLLINEAR', 'LSORBIT')
 
 
 def read_kv(path):
@@ -143,6 +155,11 @@ def parse(run):
                 r['forces'].append([float(x) for x in fields[3:6]])
             except ValueError:
                 r['forces'].append([math.nan] * 3)
+    # Spinor flags as VASP resolved them; a run without the line is collinear.
+    for flag in SPINOR_FLAGS:
+        found = re.search(rf'^\s*{flag}\s*=\s*([TF])\b', outcar, re.M)
+        r[flag.lower()] = bool(found and found.group(1) == 'T')
+    r['phases'] = phase_seconds(outcar)
     r['digests'] = {name: hashlib.sha256((run / name).read_bytes()).hexdigest()
                     if (run / name).exists() else None for name in INPUTS}
     r['report'] = read_kv(run / 'vmb-report.txt')
@@ -156,6 +173,18 @@ def parse(run):
             run / 'vmb-reports', attempt, world, mode=meta.get('backend_mode') or None,
             check={'True': True, 'False': False}.get(meta.get('backend_check')))
     return r
+
+
+def phase_seconds(outcar):
+    """Summed real time of each OUTCAR timing line, by name, in order of first appearance."""
+    totals = {}
+    for name, seconds in PHASE.findall(outcar):
+        try:
+            value = float(seconds)
+        except ValueError:  # an overflowed field
+            value = math.nan
+        totals[name] = totals.get(name, 0.0) + value
+    return totals
 
 
 def counters_multi(ev):
@@ -257,9 +286,9 @@ def check_run(name, r, fixed_work=False, no_backend=False):
     return p, c
 
 
-def compare(off_dir, on_dir, fixed_work=False, no_backend=None):
+def compare(off_dir, on_dir, fixed_work=False, no_backend=None, force_tol=None, stress_tol=None):
     off, on = parse(off_dir), parse(on_dir)
-    problems = []
+    problems, notes = [], []
     p_off, c_off = check_run('off', off, fixed_work, no_backend == 'off')
     p_on, c_on = check_run('on', on, fixed_work, no_backend == 'on')
     problems += p_off + p_on
@@ -282,6 +311,12 @@ def compare(off_dir, on_dir, fixed_work=False, no_backend=None):
         sdiff = max(abs(a - b) for a, b in zip(off['stress'], on['stress']))
     if off.get('nbands') != on.get('nbands'):
         problems.append(f"effective NBANDS differ ({off.get('nbands')} vs {on.get('nbands')})")
+    for flag in SPINOR_FLAGS:
+        if off[flag.lower()] != on[flag.lower()]:
+            problems.append(f"{flag} differs ({'T' if off[flag.lower()] else 'F'} vs "
+                            f"{'T' if on[flag.lower()] else 'F'})")
+    if off['lnoncollinear'] and on['lnoncollinear']:
+        notes.append(f"spinor runs: LNONCOLLINEAR=T LSORBIT={'T' if off['lsorbit'] else 'F'} in both")
     ldiff = math.nan
     relaxation = off.get('relaxation') or on.get('relaxation')
     if relaxation:
@@ -295,6 +330,19 @@ def compare(off_dir, on_dir, fixed_work=False, no_backend=None):
             ldiff = max(abs(a - b) for ra, rb in zip(off['lattice'], on['lattice']) for a, b in zip(ra, rb))
         if not ldiff <= RELAX_LATTICE:
             problems.append(f'max |dlattice| = {ldiff:.3e} A exceeds {RELAX_LATTICE:.0e} (or lattice missing)')
+    # Declared tolerances apply to single points as well; a relaxation keeps its own limits too.
+    if force_tol is not None and not fdiff <= force_tol:
+        problems.append(f'max |dF| = {fdiff:.3e} eV/A exceeds --force-tol {force_tol:g}'
+                        + (' (forces missing or incomplete)' if math.isnan(fdiff) else ''))
+    if stress_tol is not None:
+        if off['stress'] and on['stress']:
+            if not sdiff <= stress_tol:
+                problems.append(f'max |dstress| = {sdiff:.3e} kB exceeds --stress-tol {stress_tol:g}')
+        elif off['stress'] or on['stress']:
+            problems.append(f"stress is printed by only one run ({'off' if off['stress'] else 'on'}); "
+                            '--stress-tol cannot be applied')
+        elif not relaxation:
+            notes.append('stress unavailable in both runs; --stress-tol not applied')
     active = bool(c_on and c_on['consumed'] > 0 and c_on.get('gpu_qualified', True))
     if problems:
         verdict = 'FAILED'
@@ -309,11 +357,24 @@ def compare(off_dir, on_dir, fixed_work=False, no_backend=None):
         problems.append('on-run consumed no GPU result and was not an auto-mode run')
     return {'off': off, 'on': on, 'c_off': c_off, 'c_on': c_on, 'delta': delta,
             'fdiff': fdiff, 'sdiff': sdiff, 'ldiff': ldiff, 'relaxation': bool(relaxation),
-            'fixed_work': fixed_work, 'verdict': verdict, 'problems': problems}
+            'fixed_work': fixed_work, 'verdict': verdict, 'problems': problems,
+            'force_tol': force_tol, 'stress_tol': stress_tol, 'notes': notes}
 
 
-def main(off_dir, on_dir, fixed_work=False, no_backend=None):
-    res = compare(off_dir, on_dir, fixed_work, no_backend)
+def phase_table(off, on):
+    """Lines of the --phases table: every timing name of either run, off's order first."""
+    names = list(off) + [name for name in on if name not in off]
+    lines = [f"{'phase':<12}{'off (s)':>14}{'on (s)':>14}{'on/off':>10}"]
+    for name in names:
+        a, b = off.get(name), on.get(name)
+        ratio = f'{b / a:.3f}' if a and b is not None else '-'
+        lines.append(f'{name:<12}' + ''.join(f'{x:>14.3f}' if x is not None else f"{'-':>14}" for x in (a, b))
+                     + f'{ratio:>10}')
+    return lines
+
+
+def main(off_dir, on_dir, fixed_work=False, no_backend=None, force_tol=None, stress_tol=None, phases=False):
+    res = compare(off_dir, on_dir, fixed_work, no_backend, force_tol, stress_tol)
     for name in ('off', 'on'):
         r, c = res[name], res['c_' + name]
         print(f'{name}: exit={r["exit"]} TOTEN={r["toten"]} eV iterations={r["iterations"]} '
@@ -334,14 +395,20 @@ def main(off_dir, on_dir, fixed_work=False, no_backend=None):
                       f'gpu_qualified={c["gpu_qualified"]}')
     print(f'inputs matched: {not any("inputs differ" in p for p in res["problems"])}')
     print(f'|dTOTEN|/N_atoms = {res["delta"]:.3e} eV/atom (threshold {THRESHOLD:.0e})')
-    print(f'max |dF| component = {res["fdiff"]:.3e} eV/A')
-    print(f'max |dstress| component = {res["sdiff"]:.3e} kB')
+    print(f'max |dF| component = {res["fdiff"]:.3e} eV/A'
+          + (f' (tolerance {force_tol:g})' if force_tol is not None else ''))
+    print(f'max |dstress| component = {res["sdiff"]:.3e} kB'
+          + (f' (tolerance {stress_tol:g})' if stress_tol is not None else ''))
+    for note in res['notes']:
+        print(note)
     if res['relaxation']:
         for name in ('off', 'on'):
             r = res[name]
             print(f"{name}: ionic steps={len(r['ionic_energies'])} electronic per step={r['scf_per_ionic']} "
                   f"ionic converged={r.get('ionic_converged')}")
         print(f'max |dlattice| component = {res["ldiff"]:.3e} A')
+    if phases:
+        print('\n'.join(phase_table(res['off']['phases'], res['on']['phases'])))
     for p in res['problems']:
         print('PROBLEM:', p)
     if res['fixed_work']:
@@ -356,7 +423,13 @@ if __name__ == '__main__':
                     help='single points capped at exactly NELM steps, compared at equal work')
     ap.add_argument('--no-backend', choices=('off', 'on'),
                     help='that run carries no backend (VASP linked directly against a BLAS)')
+    ap.add_argument('--force-tol', type=float, metavar='EV_PER_A',
+                    help='largest allowed force component difference, enforced on single points too')
+    ap.add_argument('--stress-tol', type=float, metavar='KBAR',
+                    help='largest allowed stress component difference, when both runs print a stress')
+    ap.add_argument('--phases', action='store_true',
+                    help="also print each run's summed real time per OUTCAR timing line")
     ap.add_argument('off_dir')
     ap.add_argument('on_dir')
     a = ap.parse_args()
-    sys.exit(main(a.off_dir, a.on_dir, a.fixed_work, a.no_backend))
+    sys.exit(main(a.off_dir, a.on_dir, a.fixed_work, a.no_backend, a.force_tol, a.stress_tol, a.phases))

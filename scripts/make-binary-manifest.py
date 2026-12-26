@@ -3,7 +3,8 @@
 
 Contract: docs/CONTRACT-v0.3.md, section C. Reads a relink directory made by
 scripts/relink-vasp.sh, the port's effective toolchain and the backend build
-identity (its version from this checkout's include/vmb.h), and writes
+identity (its version from this checkout's include/vmb.h, or from --backend-header
+when the linked library was built from another checkout), and writes
 PORT_ROOT/private/binary-manifests/NAME.json exclusively.
 Nothing is executed except `otool -L` and `file` on the new executable and the
 port's own toolchain reader. Writing the file is the review step: inspect it
@@ -26,7 +27,9 @@ NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 # vmb.*.v1 schemas keep theirs. Rank reports carry the new name.
 RUNNER_BACKEND_NAME = 'vasp-metal-backend'
 # The version rank reports declare. Read from the checkout whose build/libvmb.a
-# relink-vasp.sh links, so write the manifest from that checkout (#72).
+# relink-vasp.sh links: write the manifest from that checkout (#72), or name its
+# include/vmb.h with --backend-header (v0.11, #45: the library is T's, built at an
+# earlier commit whose copy of this script has no ncl variant).
 VMB_VERSION = re.compile(r'^#define VMB_VERSION "([^"]+)"$', re.MULTILINE)
 TOOLCHAIN_KEYS = ('PORT_GCC_VERSION', 'PORT_OPENMPI_VERSION', 'PORT_PRRTE_VERSION',
                   'PORT_OPENBLAS_VERSION', 'PORT_SCALAPACK_VERSION', 'PORT_FFTW_VERSION')
@@ -42,6 +45,12 @@ def backend_version(header=ROOT / 'include/vmb.h'):
     if not found:
         raise ValueError(f'no VMB_VERSION in {header}')
     return found.group(1)
+
+
+def variant_matches(objects, variant):
+    """relink-vasp.sh names the executable vasp_std_vmb for any object build, so the
+    variant is the name of the object directory it was linked from."""
+    return Path(objects).name == variant
 
 
 def runtime_dependencies(executable):
@@ -68,8 +77,11 @@ def main(argv=None):
     p.add_argument('--source-commit', required=True)
     p.add_argument('--source-digest', required=True)
     p.add_argument('--source-dirty', required=True, choices=('0', '1'))
-    p.add_argument('--variant', default='std', choices=('std', 'gam'),
+    p.add_argument('--variant', default='std', choices=('std', 'gam', 'ncl'),
                    help='VASP build the relink used: its object directory must be build/VARIANT')
+    p.add_argument('--backend-header', type=Path, default=ROOT / 'include/vmb.h',
+                   help="include/vmb.h of the checkout the linked libvmb.a was built from "
+                        "(default: this checkout's)")
     args = p.parse_args(argv)
     if not NAME.fullmatch(args.name):
         p.error('--name must be 1-64 characters of [A-Za-z0-9._-]')
@@ -77,9 +89,7 @@ def main(argv=None):
     relink = args.relink_dir.resolve(strict=True)
     executable = relink / 'vasp_std_vmb'
     info = dict(line.split('=', 1) for line in (relink / 'relink.txt').read_text().splitlines())
-    # relink-vasp.sh names the executable vasp_std_vmb for any object build, so the
-    # variant is checked against the object directory it was linked from.
-    if Path(info['objects']).name != args.variant:
+    if not variant_matches(info['objects'], args.variant):
         p.error(f"--variant {args.variant} but the relink used objects from {info['objects']}")
     toolchain = dict(line.split('=', 1) for line in subprocess.check_output(
         ['/usr/bin/python3', '-I', '-B', str(port / 'scripts/toolchain.py')], text=True).splitlines()
@@ -96,7 +106,7 @@ def main(argv=None):
         'executable': {'path': str(executable), 'sha256': sha256(executable),
                        'bytes': executable.stat().st_size},
         'vasp': {'version': '6.6.1', 'variant': args.variant},
-        'backend': {'name': RUNNER_BACKEND_NAME, 'version': backend_version(),
+        'backend': {'name': RUNNER_BACKEND_NAME, 'version': backend_version(args.backend_header),
                     'source_commit': args.source_commit, 'source_digest': args.source_digest,
                     'source_dirty': args.source_dirty == '1',
                     'library_sha256': info['library_sha256'], 'report_schema': 'vmb.rank-report.v1',

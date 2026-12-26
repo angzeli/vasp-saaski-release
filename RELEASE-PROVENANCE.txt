@@ -1,27 +1,41 @@
 SAASKI public source distribution
 
-Original software version   0.10.0
-Original release tag        v0.10.0
-Original source commit      7945a71f51d0d6f6dcb40ac44bb6d955470c239c
-Original release date       2026-12-08
-Original source SHA-256     80385b1b797bb6aed3cbb92cfefe62709f6e9c782f4ed7289e70b6744a20abd0
-Versioned software archive  https://doi.org/10.5281/zenodo.24861825
-Benchmark records           https://doi.org/10.5281/zenodo.24988868
-All software versions       https://doi.org/10.5281/zenodo.24648969
-Associated preprint (v1)    https://doi.org/10.26434/chemrxiv.15012987/v1
+Software version            0.12.0
+Development tag             v0.12.0
+Development release date    2026-12-26
+Peeled source commit        8e25c4b7330714d4790d7198c40a61cded599cbd
+Original source SHA-256     1f78c186fdf9375b5b97dbd3fe4c9ab40214ae8e484c2bd0cdb3e03067cc761a
+Development source          https://github.com/angzeli/vasp-saaski/commit/8e25c4b7330714d4790d7198c40a61cded599cbd
+Distribution repository     https://github.com/angzeli/vasp-saaski-release
 
 Distribution scope
-The Makefile, src/, include/, scripts/, tests/ and bench/ come from the
-tagged commit. Their file contents and executable modes have been
-preserved. The numerical implementation is byte-for-byte identical. This
-distribution supplies user guides, current citation metadata and technical
-contracts at the paths used by the software. Scientific records are kept
-outside it, in a separate archive of benchmark records: the results
-documents (docs/RESULTS-*.md) cited in source comments, and the benchmark
-data of every version. From v0.10.0 the versioned software archive holds
-this distribution alone. The software archives up to v0.9.0 hold the
-development repository, records included. The public repository has its
-own Git history.
+The export preserves the tracked bytes and executable modes of 61 paths
+from the development commit, comprising Makefile and the contents of src/,
+include/, scripts/, tests/ and bench/. This repository has its own history,
+citation, licence, README, changelog and seven guides. The tag and date above
+identify the original development release. They do not establish a tag in
+this repository.
+
+The numerical sources and Makefile are unchanged from v0.9.0. v0.11.0
+updated tools and tests. Among the 61 paths only the version in include/vmb.h
+changed from v0.11.0 to v0.12.0. The historical CPU configuration T used
+libvmb at 2f0136d6f1ecd37d8185b8352b7fcc2a27df63c4. Its header declares
+0.5.0. See docs/BENCHMARKS.md for settings and controls.
+
+Citation and evidence (checked 2026-12-26)
+Software concept DOI        https://doi.org/10.5281/zenodo.24648969
+v0.12.0 software DOI        Unverified. Cite the source commit.
+v0.10.0 software record     https://doi.org/10.5281/zenodo.24861825
+Benchmarks through v0.10    https://doi.org/10.5281/zenodo.24988868
+Associated preprint (v2)    https://doi.org/10.26434/chemrxiv.15012987/v2
+Historical preprint (v1)    https://doi.org/10.26434/chemrxiv.15012987/v1
+
+The v0.10.0 software record lists vasp-saaski-release-v0.10.0.zip and
+saaski-records-v0.10.0.zip. The latter also appears in the v0.10 dataset.
+ChemRxiv v2 covers work through v0.10. For v0.11 and v0.12 use the results
+documents, extracted tables and archived outputs in the pinned development
+tree. These scientific records are outside this distribution.
+https://github.com/angzeli/vasp-saaski/tree/8e25c4b7330714d4790d7198c40a61cded599cbd/docs
 
 Source digest
 Run scripts/source-digest.sh from the distribution. The released procedure
@@ -29,21 +43,24 @@ sorts the names of Makefile, include/*.h and src/*.{c,h,m,metal} in C locale,
 hashes each file's bytes, and hashes the resulting lines of the form
 "<lowercase SHA-256> <relative path>" including their terminating newlines.
 The digest above matches both the original Git blobs and this distribution.
-It identifies the library source inputs. Linked objects, third-party libraries
-and build options have separate identities.
+It covers the 11 library inputs only. Scripts, tests and benchmarks are
+excluded. Linked objects, third-party libraries and build options have
+separate identities.
 
 Build identity
-The Makefile uses the building checkout's Git HEAD by default (unknown if
-unavailable). Its dirty flag covers src/, include/, Makefile and the digest
-script. build/source-identity records the commit, digest and dirty flag as
-its first three fields, followed by the build defaults. Rank reports embed
-that build identity and the version from include/vmb.h. The single-process
-text report retains its legacy vmb.version=0.5 field. Use the per-rank JSON
-report to identify the software build.
+The Makefile defaults to the building checkout's Git HEAD. Without Git
+metadata it records unknown and dirty=1. The dirty check covers src/,
+include/, Makefile and scripts/source-digest.sh. The first three fields in
+build/source-identity are the commit, digest and dirty flag, followed by
+the build defaults. Rank reports embed that identity and the version
+from include/vmb.h. The single-process text report retains its legacy
+vmb.version=0.5 field. Use the per-rank JSON report for build identity.
 
-For a managed relink, pass the three values from the actual build to the
-manifest writer. The writer accepts them as arguments and separately records
-the executable and library hashes. The runner's v1 manifest uses the backend
-name vasp-metal-backend. Rank reports from v0.9.0 use vasp-saaski. The
-original source commit above identifies the tagged export. A build in the
-independent distribution records the distribution checkout's own Git HEAD.
+For a managed relink, pass those first three fields from the build that
+supplied libvmb.a as --source-commit, --source-digest and --source-dirty.
+The manifest writer trusts those inputs. For a library built elsewhere,
+--backend-header must name that build's include/vmb.h to read its version.
+The writer hashes the executable and reads the library hash from relink.txt.
+The v1 manifest retains vasp-metal-backend. Current rank reports use
+vasp-saaski. A Git build here records the distribution checkout's own HEAD.
+Never substitute the development commit merely because its sources match.

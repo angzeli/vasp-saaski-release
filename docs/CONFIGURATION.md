@@ -16,11 +16,11 @@ These are the stock Makefile defaults. With `VMB_MODE=off`, CPU routing and the 
 
 The tiny path accepts matrices of at most 16,384 doubles, `N` or `T` operations, nonzero alpha, and vector increments of 1 or 2. Other calls follow their usual CPU route. The published accelerated configuration used `kernel`, corresponding to the Make option `DGEMV_TINY_DEFAULT=3`. [Benchmark configurations](BENCHMARKS.md)
 
-The default DGEMV route is not the fastest everywhere. On the M5 Pro, `all` was 1.34× faster than `stride+small` on two Γ-only PBE single points, built in with `DGEMV_ROUTE_DEFAULT=0`. It was not tested with `vasp_std`, where the default was chosen. [Routing defaults](LIMITATIONS.md#routing-defaults)
+The diagnostic build T_d sets `DGEMV_ROUTE_DEFAULT=0` (`VMB_DGEMV_ROUTE=all`). On two Γ-only PBE cases its speedups over T were 1.34× on M5 Pro and 1.055× and 1.057× on M3 Max. On the 108-atom `vasp_std` PBE case it gave 1.039× on M5 Pro. The default remains `DGEMV_ROUTE_DEFAULT=2`. [Routing defaults](LIMITATIONS.md#routing-defaults)
 
 ## FFT plans and libraries
 
-The link step selects the primary FFT library. The default relink uses the port's Homebrew FFTW. Use `--fftw-prefix` for a compatible private FFTW installation or the ArmPL FFT-only shim. ArmPL ignores FFTW planner flags and wisdom. [Installation](INSTALLATION.md)
+The link step selects the primary FFT library. The default relink uses the port's Homebrew FFTW. The measured T configuration used the ArmPL shim as its primary library, a NEON build of FFTW with PATIENT wisdom for selected grids and `DGEMV_TINY_DEFAULT=3`. T used the built-in BLAS rules. The host-calibrated table, profiling builds and diagnostic grid substitutions are separate experiments. Use `--fftw-prefix` for a compatible private FFTW installation or the ArmPL FFT-only shim. ArmPL ignores FFTW planner flags and wisdom. [Installation](INSTALLATION.md)
 
 `VMB_FFTW_PLAN_CACHE=1` reuses eligible three-dimensional `FFTW_ESTIMATE` plans for complex, real-to-complex and complex-to-real transforms. Reuse takes account of direction, flags, in-place layout and alignment. Other requests go to the linked library. Set `0` to disable caching.
 
@@ -40,7 +40,7 @@ python3 scripts/make-fft-select.py --library "$FFTW_DYLIB" --wisdom "$WISDOM" \
 export VMB_FFT_SELECT="$PRIVATE_DIR/fft-select.txt"
 ```
 
-The selector checks both files' digests. Invalid configuration, an unreadable library or unusable wisdom stops execution. If valid wisdom lacks a plan for a listed request, the linked library supplies the plan and `fft_select.fallbacks` records the miss. Use `VMB_FFT_SELECT=off` to disable a compiled-in selection. For managed use, pass the same absolute file to Make as `FFT_SELECT_DEFAULT` and to the relinker with `--fft-select`.
+The selection records the library and wisdom digests. The selector checks both files' digests. Invalid configuration, an unreadable library or unusable wisdom stops execution. If valid wisdom lacks a plan for a listed request, the linked library supplies the plan and `fft_select.fallbacks` records the miss. Use `VMB_FFT_SELECT=off` to disable a compiled-in selection. For managed use, pass the same absolute file to Make as `FFT_SELECT_DEFAULT` and to the relinker with `--fft-select`.
 
 ## Optional host calibration
 
@@ -63,4 +63,4 @@ export VMB_ROUTING_TABLE="$CAL_DIR/routing.txt"
 - `VMB_MODE=off` is the default. `auto` considers Metal only inside a configured shape region, empty in a stock build. For standalone experiments, `VMB_AUTO_REGION=MN,MNK` sets positive minimum values for `m×n` and `m×n×k`. `none` empties the region. `force` attempts every eligible ZGEMM for validation. The older `VMB_ENABLE=1` selects `force` when `VMB_MODE` is unset or empty.
 - `VMB_CHECK=1` compares each candidate GPU result with an OpenBLAS computation before use. The default is off. Eligibility also requires `VMB_MIN_WORK ≤ m×n×k ≤ VMB_MAX_WORK` (defaults 0 and 2³⁴), an estimated buffer size within `VMB_MAX_BYTES` (2³⁰), and the operand bounds in the [precision contract](PRECISION.md).
 - Evidence is opt-in. A single process can write a text report with `VMB_REPORT=stderr` or a file path, and aggregate shape telemetry with `VMB_TELEMETRY` set to a file path. For Open MPI use a fresh, private `VMB_REPORT_DIR`, a `VMB_ATTEMPT_ID` and optionally `VMB_TELEMETRY=rank`. `VMB_EXPECT_WORLD_SIZE` checks the launch size and supplies it for bare `prterun`. Leave `VMB_REPORT` unset on the per-rank route.
-- With per-rank telemetry enabled, `VMB_PROFILE=1` adds DGEMV, DGEMM and FFTW timings by shape. `reuse` also probes DGEMV data reuse. Profiling is off by default. Inspect the rank reports for `dblas_route`, `zgemm_route`, `fftw_plan_cache`, `fft_select` and GPU `consumed` counts. [Evidence workflow](USAGE.md)
+- With per-rank telemetry enabled, `VMB_PROFILE=1` adds DGEMV, DGEMM and FFTW timings by shape. `reuse` also probes DGEMV data reuse. Profiling is off by default (`PROFILE_DEFAULT=0`). Use `vmb_shapes.py census` or `profile` with `--per-rank` to examine rank imbalance in [existing reports](USAGE.md#inspect-existing-rank-data). Inspect the rank reports for `dblas_route`, `zgemm_route`, `fftw_plan_cache`, `fft_select` and GPU `consumed` counts. [Evidence workflow](USAGE.md)

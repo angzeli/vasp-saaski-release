@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Relink an existing, separately licensed VASP object build (build/std or
-# build/gam) with libvmb.a placed ahead of OpenBLAS and FFTW, so the program's
+# Relink an existing, separately licensed VASP object build (build/std,
+# build/gam or build/ncl) with libvmb.a placed ahead of OpenBLAS and FFTW, so the program's
 # ZGEMM, DGEMV, DGEMM and FFTW references bind to the backend. Nothing is compiled
 # from VASP source; the object directory is only read. The executable is written
 # to a new directory, which must not exist.
 #
-# The executable is named vasp_std_vmb for either build: scripts/make-binary-manifest.py
+# The executable is named vasp_std_vmb for every build: scripts/make-binary-manifest.py
 # looks for that name and checks its --variant against OBJECT_DIR, which relink.txt
 # records.
 #
@@ -35,7 +35,7 @@
 #                   config/toolchain-defaults.txt plus host-local
 #                   private/toolchain.env, read by its scripts/toolchain.py.
 #                   Without it, the original M3 Max port versions are used.
-#   OBJECT_DIR      VASP build/std or build/gam directory holding *.o, lib/libdmy.a, parser/libparser.a
+#   OBJECT_DIR      VASP build/std, build/gam or build/ncl directory holding *.o, lib/libdmy.a, parser/libparser.a
 #   NEW_OUTPUT_DIR  receives vasp_std_vmb, link.log and relink.txt (keep it private)
 set -euo pipefail
 

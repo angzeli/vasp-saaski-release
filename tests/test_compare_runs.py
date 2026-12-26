@@ -4,7 +4,9 @@
 Every fixture file is invented placeholder text that only mimics the handful of
 output lines the parser reads; no scientific input or output is used.
 """
+import contextlib
 import importlib.util
+import io
 import json
 import math
 import tempfile
@@ -342,6 +344,132 @@ class MultiRankCompareTest(CompareRunsTest):
     test_missing_report = test_v01_report_format = None
     test_fixed_work_at_nelm_accepted = test_fixed_work_short_or_unequal_fails = None
     test_cpu_ab_both_off = None
+
+
+class ToleranceSpinorPhaseTest(unittest.TestCase):
+    """--force-tol and --stress-tol on single points, the spinor flags and --phases (#45)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def pair(self, off_extra='', on_extra='', on_force=0.01, **tolerances):
+        """A single-point pair; each *_extra is placeholder text put ahead of that run's OUTCAR."""
+        write_run(self.root / 'off', report=OFF_REPORT)
+        write_run(self.root / 'on', forces=((0.0, 0.0, on_force), (0.0, 0.0, -0.01)))
+        for name, extra in (('off', off_extra), ('on', on_extra)):
+            outcar = self.root / name / 'OUTCAR'
+            outcar.write_text(extra + outcar.read_text())
+        return compare_runs.compare(self.root / 'off', self.root / 'on', **tolerances)
+
+    def fresh(self, **kw):
+        self.tearDown()
+        self.setUp()
+        return self.pair(**kw)
+
+    def assertFails(self, res, fragment):
+        self.assertEqual(res['verdict'], 'FAILED')
+        self.assertTrue(any(fragment in p for p in res['problems']), res['problems'])
+
+    @staticmethod
+    def stress(value):
+        return '  in kB ' + '  '.join(f'{value:.5f}' for _ in range(6)) + '\n'
+
+    def test_force_tol_on_single_point(self):
+        res = self.pair(on_force=0.01005, force_tol=1e-4)
+        self.assertEqual(res['verdict'], 'VASP-verified', res['problems'])
+        self.assertFails(self.fresh(on_force=0.0102, force_tol=1e-4), 'exceeds --force-tol 0.0001')
+
+    def test_force_tol_needs_forces(self):
+        write_run(self.root / 'off', report=OFF_REPORT, forces=())
+        write_run(self.root / 'on', forces=())
+        res = compare_runs.compare(self.root / 'off', self.root / 'on', force_tol=1e-4)
+        self.assertFails(res, 'forces missing or incomplete')
+
+    def test_stress_tol_on_single_point(self):
+        res = self.pair(self.stress(1.0), self.stress(1.05), stress_tol=0.1)
+        self.assertEqual(res['verdict'], 'VASP-verified', res['problems'])
+        self.assertFails(self.fresh(off_extra=self.stress(1.0), on_extra=self.stress(1.2), stress_tol=0.1),
+                         'exceeds --stress-tol 0.1')
+
+    def test_stress_tol_when_stress_is_unavailable(self):
+        res = self.pair(stress_tol=0.1)
+        self.assertEqual(res['verdict'], 'VASP-verified', res['problems'])
+        self.assertIn('stress unavailable in both runs; --stress-tol not applied', res['notes'])
+        self.assertFails(self.fresh(on_extra=self.stress(1.0), stress_tol=0.1), 'printed by only one run (on)')
+
+    def test_default_is_unchanged_without_the_flags(self):
+        res = self.pair(self.stress(1.0), self.stress(9.0), on_force=0.5)
+        self.assertEqual(res['verdict'], 'VASP-verified', res['problems'])
+        self.assertEqual(res['notes'], [])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = compare_runs.main(self.root / 'off', self.root / 'on')
+        self.assertEqual(status, 0)
+        text = out.getvalue()
+        self.assertIn('max |dF| component = 4.900e-01 eV/A\n', text)
+        self.assertIn('max |dstress| component = 8.000e+00 kB\n', text)
+        for word in ('tolerance', 'spinor', 'phase', 'not applied'):
+            self.assertNotIn(word, text)
+
+    def test_relaxation_limits_hold_with_and_without_the_flags(self):
+        write_relax(self.root / 'off', report=OFF_REPORT)
+        write_relax(self.root / 'on', force=0.0125)
+        self.assertFails(compare_runs.compare(self.root / 'off', self.root / 'on'), 'exceeds 1e-03')
+        # A looser --force-tol does not loosen a relaxation's own limit.
+        self.assertFails(compare_runs.compare(self.root / 'off', self.root / 'on', force_tol=5e-3),
+                         'exceeds 1e-03')
+        self.assertFails(compare_runs.compare(self.root / 'off', self.root / 'on', force_tol=1e-4),
+                         'exceeds --force-tol 0.0001')
+
+    def test_spinor_flags_must_agree(self):
+        flags = '   LNONCOLLINEAR =      T    placeholder\n   LSORBIT =      T    placeholder\n'
+        res = self.pair(flags, flags)
+        self.assertEqual(res['verdict'], 'VASP-verified', res['problems'])
+        self.assertEqual(res['notes'], ['spinor runs: LNONCOLLINEAR=T LSORBIT=T in both'])
+        self.assertTrue(res['on']['lnoncollinear'] and res['on']['lsorbit'])
+        res = self.fresh(off_extra='   LNONCOLLINEAR =      F    placeholder\n', on_extra=flags)
+        self.assertFails(res, 'LNONCOLLINEAR differs (F vs T)')
+        self.assertFails(res, 'LSORBIT differs (F vs T)')
+        only_ncl = '   LNONCOLLINEAR =      T    placeholder\n   LSORBIT =      F    placeholder\n'
+        self.assertFails(self.fresh(off_extra=only_ncl, on_extra=flags), 'LSORBIT differs (F vs T)')
+        res = self.fresh()
+        self.assertFalse(res['off']['lnoncollinear'] or res['off']['lsorbit'])
+        self.assertEqual(res['notes'], [])
+
+    def test_phase_totals(self):
+        off = ('   POTLOK:  cpu time    0.5000: real time    0.2500\n'
+               '    EDDAV:  cpu time    1.0000: real time    1.5000\n'
+               '   POTLOK:  cpu time    0.5000: real time    0.2500\n'
+               '     LOOP:  cpu time    2.0000: real time    2.0000\n'
+               '    LOOP+:  cpu time    2.5000: real time    4.0000\n')
+        on = ('   POTLOK:  cpu time    0.5000: real time    0.1250\n'
+              ' RMM-DIIS:  cpu time    1.0000: real time    3.0000\n'
+              '    LOOP+:  cpu time    2.5000: real time    2.0000\n')
+        res = self.pair(off, on)
+        self.assertEqual(res['verdict'], 'VASP-verified', res['problems'])
+        self.assertEqual(res['off']['phases'], {'POTLOK': 0.5, 'EDDAV': 1.5, 'LOOP': 2.0, 'LOOP+': 4.0})
+        self.assertEqual(list(res['off']['phases']), ['POTLOK', 'EDDAV', 'LOOP', 'LOOP+'])
+        self.assertEqual(res['on']['phases'], {'POTLOK': 0.125, 'RMM-DIIS': 3.0, 'LOOP+': 2.0})
+        table = compare_runs.phase_table(res['off']['phases'], res['on']['phases'])
+        self.assertEqual([row.split() for row in table[1:]],
+                         [['POTLOK', '0.500', '0.125', '0.250'], ['EDDAV', '1.500', '-', '-'],
+                          ['LOOP', '2.000', '-', '-'], ['LOOP+', '4.000', '2.000', '0.500'],
+                          ['RMM-DIIS', '-', '3.000', '-']])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            compare_runs.main(self.root / 'off', self.root / 'on', phases=True)
+        self.assertIn('\n'.join(table) + '\n', out.getvalue())
+        self.assertNotIn('phase', self.run_main_text())
+
+    def run_main_text(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            compare_runs.main(self.root / 'off', self.root / 'on')
+        return out.getvalue()
 
 
 if __name__ == '__main__':

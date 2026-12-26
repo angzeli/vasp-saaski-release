@@ -147,6 +147,117 @@ class CensusTest(unittest.TestCase):
         with self.assertRaises(shapes.CensusError):
             shapes.profile(self.run)
 
+    def write_rank(self, rank, world, wall, profile=None):
+        """A placeholder rank report, and a profile file when PROFILE gives its four totals."""
+        reports = self.run / 'vmb-reports'
+        (reports / f'rank-{rank:05d}.report.json').write_text(json.dumps(
+            {'schema': 'vmb.rank-report.v1', 'complete': True, 'rank': rank, 'world_size': world,
+             'times': {'start_unix': 1000.0, 'end_unix': 1000.0 + wall}}))
+        if profile:
+            plan, execute, dgemv, dgemm = profile
+            (reports / f'rank-{rank:05d}.profile.json').write_text(json.dumps(
+                {'schema': 'vmb.rank-profile.v1', 'complete': True, 'rank': rank, 'world_size': world,
+                 'blas': {'totals': {'dgemv': {'calls': 5, 'seconds': dgemv},
+                                     'dgemm': {'calls': 2, 'seconds': dgemm}}},
+                 'fftw': {'totals': {'plans': 3, 'plan_seconds': plan, 'executes': 9,
+                                     'execute_seconds': execute}}}))
+
+    SHAPE = [64, 64, 64, 'N', 'N', 64, 64, 64, 'zero', 0]
+
+    def test_per_rank_table_and_slowest_rank(self):
+        for rank, (wall, count, seconds, profile) in enumerate([(10.0, 2, 1.0, (0.5, 2.0, 0.25, 0.125)),
+                                                                 (14.0, 4, 3.0, (0.5, 4.0, 0.75, 0.125)),
+                                                                 (12.0, 3, 2.0, (0.5, 3.0, 0.5, 0.125))]):
+            self.write(rank, [self.SHAPE + [count, seconds, 0.1, 0.9]])
+            self.write_rank(rank, 3, wall, profile)
+        table = shapes.per_rank(self.run)
+        self.assertEqual((table['world_size'], table['profiled'], table['missing']), (3, True, []))
+        self.assertEqual(table['rows'][1], {'rank': 1, 'wall_s': 14.0, 'zgemm_calls': 4, 'zgemm_s': 3.0,
+                                            'fft_plan_s': 0.5, 'fft_execute_s': 4.0, 'dgemv_s': 0.75,
+                                            'dgemm_s': 0.125})
+        self.assertEqual(table['slowest_rank'], 1)
+        self.assertEqual(table['summary']['wall_s'], {'ranks': 3, 'max': 14.0, 'mean': 12.0,
+                                                      'max_over_mean': 14.0 / 12.0})
+        self.assertEqual(table['summary']['zgemm_s']['mean'], 2.0)
+        self.assertEqual(table['summary']['fft_execute_s']['max'], 4.0)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(shapes.main(['census', str(self.run), '--per-rank']), 0)
+        lines = out.getvalue().splitlines()
+        self.assertEqual(lines[2:], [
+            'rank\twall_s\tzgemm_calls\tzgemm_s\tfft_plan_s\tfft_execute_s\tdgemv_s\tdgemm_s',
+            '0\t10.000\t2\t1.000\t0.500\t2.000\t0.250\t0.125',
+            '1\t14.000\t4\t3.000\t0.500\t4.000\t0.750\t0.125',
+            '2\t12.000\t3\t2.000\t0.500\t3.000\t0.500\t0.125',
+            'max\t14.000\t4\t3.000\t0.500\t4.000\t0.750\t0.125',
+            'mean\t12.000\t3.000\t2.000\t0.500\t3.000\t0.500\t0.125',
+            'max/mean\t1.167\t1.333\t1.500\t1.000\t1.333\t1.500\t1.000',
+            'slowest rank by wall time: 1 (14.000 s)'])
+
+    def test_per_rank_missing_files_are_reported_not_zero(self):
+        # World of 3. Rank 1 has no profile file although ranks 0 and 2 do; rank 2 has no telemetry.
+        self.write(0, [self.SHAPE + [2, 1.0, 0.1, 0.9]])
+        self.write(1, [self.SHAPE + [2, 3.0, 0.1, 0.9]])
+        self.write_rank(0, 3, 10.0, (0.5, 2.0, 0.25, 0.125))
+        self.write_rank(1, 3, 12.0)
+        self.write_rank(2, 3, 11.0, (0.5, 4.0, 0.25, 0.125))
+        table = shapes.per_rank(self.run)
+        self.assertEqual(table['missing'], [{'rank': 1, 'file': 'profile.json'},
+                                            {'rank': 2, 'file': 'telemetry.tsv'}])
+        self.assertIsNone(table['rows'][2]['zgemm_s'])
+        self.assertIsNone(table['rows'][1]['fft_execute_s'])
+        # The means are over the ranks that have the value, not over the world.
+        self.assertEqual(table['summary']['zgemm_s'], {'ranks': 2, 'max': 3.0, 'mean': 2.0,
+                                                       'max_over_mean': 1.5})
+        self.assertEqual(table['summary']['fft_execute_s']['mean'], 3.0)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(shapes.main(['census', str(self.run), '--per-rank']), 3)
+        lines = out.getvalue().splitlines()
+        self.assertIn('1\t12.000\t2\t3.000\tmissing\tmissing\tmissing\tmissing', lines)
+        self.assertIn('2\t11.000\tmissing\tmissing\t0.500\t4.000\t0.250\t0.125', lines)
+        self.assertEqual(lines[-2:], ['missing: rank 1 profile.json', 'missing: rank 2 telemetry.tsv'])
+        # A rank with no file at all is still a row: the reports give the world size.
+        (self.run / 'vmb-reports/rank-00002.report.json').unlink()
+        (self.run / 'vmb-reports/rank-00002.profile.json').unlink()
+        table = shapes.per_rank(self.run)
+        self.assertEqual([m for m in table['missing'] if m['rank'] == 2],
+                         [{'rank': 2, 'file': f} for f in ('report.json', 'telemetry.tsv', 'profile.json')])
+        self.assertEqual((table['rows'][2]['wall_s'], table['slowest_rank']), (None, 1))
+
+    def test_per_rank_without_profiling_data(self):
+        for rank, wall in enumerate((5.0, 5.0)):
+            self.write(rank, [self.SHAPE + [1, 0.5, 0.5, 0.5]])
+            self.write_rank(rank, 2, wall)
+        table = shapes.per_rank(self.run)
+        self.assertEqual((table['profiled'], table['missing'], table['slowest_rank']), (False, [], 0))
+        self.assertNotIn('dgemv_s', table['summary'])
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(shapes.main(['census', str(self.run), '--per-rank']), 0)
+        self.assertIn('1\t5.000\t1\t0.500\t-\t-\t-\t-', out.getvalue().splitlines())
+        # A report for another rank than its file name is rejected, as a profile file is.
+        self.write_rank(1, 2, 5.0)
+        doc = json.loads((self.run / 'vmb-reports/rank-00001.report.json').read_text())
+        (self.run / 'vmb-reports/rank-00001.report.json').write_text(json.dumps({**doc, 'rank': 0}))
+        with self.assertRaises(shapes.CensusError):
+            shapes.per_rank(self.run)
+
+    def test_default_census_output_is_unchanged_by_per_rank(self):
+        self.write(0, [self.SHAPE + [3, 0.03, 0.01, 0.01]])
+        self.write_rank(0, 1, 2.0)
+        plain, flagged, saved = io.StringIO(), io.StringIO(), self.run / 'census.json'
+        with redirect_stdout(plain):
+            self.assertEqual(shapes.main(['census', str(self.run), '--output', str(saved)]), 0)
+        with redirect_stdout(flagged):
+            self.assertEqual(shapes.main(['census', str(self.run), '--per-rank']), 0)
+        self.assertEqual(plain.getvalue(),
+                         'ranks=1 shapes=1 calls=3 zgemm_rank_s=0.030 zgemm_share=nan reconciled=None\n'
+                         "region {'mn': 16384, 'mnk': 15000000.0}: shapes=0 calls=0 share_of_zgemm=0.0000 "
+                         'upper_bound_share_of_rank_time=n/a\n')
+        self.assertTrue(flagged.getvalue().startswith(plain.getvalue()))
+        self.assertNotIn('per_rank', json.loads(saved.read_text()))
+
     def test_region_parsing(self):
         self.assertEqual(shapes.parse_region('mn=16384,mnk=1.5e7'), {'mn': 16384.0, 'mnk': 1.5e7})
         for text in ('mn>=1', 'q=1', 'mn=abc'):

@@ -9,10 +9,10 @@ SAASKI builds a static interposer, `build/libvmb.a`, on Apple Silicon macOS. Its
 | Host | Apple Silicon, arm64. The Makefile targets macOS 26.0. The reported VASP comparisons used macOS 27.2 on an M3 Max and an M5 Pro. |
 | Apple toolchain | Xcode Command Line Tools with Clang, the macOS SDK, `make`, `ar`, `xxd`, `otool` and the Metal, Foundation and Accelerate frameworks. The archive includes the Metal path even for CPU-only runs. |
 | Numerical libraries | The default Homebrew layout is `/opt/homebrew/Cellar`. The released build uses GCC/gfortran 16.1.0, LP64 OpenBLAS 0.3.34 and double-precision FFTW 3.3.11 with its legacy Fortran interface. Accelerate ships with macOS. |
-| VASP relink | The matching native Open MPI `mpifort` (default 5.0.9), ScaLAPACK (2.2.3), and the complete VASP `build/std` or `build/gam` object directory, including `main.o`, `lib/libdmy.a` and `parser/libparser.a`. |
+| VASP relink | The matching native Open MPI `mpifort` (default 5.0.9), ScaLAPACK (2.2.3), and the complete VASP `build/std`, `build/gam` or `build/ncl` object directory, including `main.o`, `lib/libdmy.a` and `parser/libparser.a`. |
 | Utilities | Git and `shasum` for build identity, Bash for relinking, and Python 3.11 or later for the full set of standard-library tools. The manifest and FFT selection writers use `hashlib.file_digest`. |
 
-Use the same compiler, MPI and numerical-library ABI as the licensed VASP build. The supported BLAS ABI uses 32-bit integers and gfortran's character-length convention. The release covers the standard and Γ-only executables. See [platform and calculation limits](LIMITATIONS.md).
+Use the same compiler, MPI and numerical-library ABI as the licensed VASP build. The supported BLAS ABI uses 32-bit integers and gfortran's character-length convention. The manifest variant follows the object directory (`std`, `gam` or `ncl`). The timed noncollinear cases used PBE with spin–orbit coupling. See [platform and calculation limits](LIMITATIONS.md).
 
 ## Build
 
@@ -29,7 +29,11 @@ port=/absolute/path/to/vasp-port
 make -j1 PORT_ROOT="$port" all
 ```
 
-For local qualification, `make -j1 test` exercises numerical kernels, FFTs, routing, per-rank reports and the Fortran ABI. `make -j1 test-python` also exercises comparison, manifest and calibration tooling. Use the same `PORT_ROOT` if one was supplied for the build. The next step is to [relink a private VASP build and inspect a run](USAGE.md).
+For local qualification, `make -j1 test` exercises numerical kernels, FFTs, routing, per-rank reports and the Fortran ABI. `make -j1 test-python` also exercises comparison, manifest and calibration tooling.
+
+Both targets require a working Metal device for the GPU checks, even if you use only the CPU routes in VASP. Neither requires licensed VASP inputs. The `test` target builds the probes automatically. Before running `test-python` on its own, run `make -j1 all` to build them. Use the same `PORT_ROOT` if one was supplied for the build. The optional `test-zgemm-guard` and `test-armpl` targets are separate.
+
+This build enables CPU routing and plan caching. The [measured configuration T](BENCHMARKS.md#what-was-timed) additionally used the tiny DGEMV kernel, ArmPL and a local FFT selection with wisdom. Keep `build/source-identity` with the archive it describes. [Private relinking and evidence](USAGE.md)
 
 ## Optional FFT libraries
 

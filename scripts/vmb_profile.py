@@ -43,7 +43,7 @@ def category(symbol, image):
         return 'FFTW'
     if re.search(r'mpi|pmix|prrte|open-pal|libopen|libevent', image):
         return 'MPI/runtime'
-    if image.startswith('vasp_std'):
+    if image.startswith('vasp_'):  # vasp_std, vasp_gam, vasp_ncl and the relinked vasp_std_vmb
         return 'VASP own code'
     if 'Metal' in image or 'AGX' in image or 'IOGPU' in image:
         return 'Metal/GPU driver'
@@ -91,7 +91,7 @@ def callers(path, pattern, frames=1):
         depth, count, symbol, image = len(found.group(1)), int(found.group(2)), found.group(3), found.group(4)
         while stack and stack[-1][0] >= depth:
             stack.pop()
-        own = image.startswith('vasp_std') and INTERPOSED.match(symbol) is None
+        own = image.startswith('vasp_') and INTERPOSED.match(symbol) is None
         hit = not own and match.search(f'{symbol} (in {image})') is not None
         inside = any(frame[3] for frame in stack)
         stack.append((depth, symbol, own, hit or inside))

@@ -1,5 +1,7 @@
 # Metal ZGEMM precision contract
 
+SAASKI v0.12.0 retains the same Metal arithmetic and acceptance tests for `std`, `gam` and `ncl`. Metal is experimental and off by default. The measured CPU configuration T uses no GPU arithmetic. Its BLAS and FFT libraries can change summation order. [Run-level checks](LIMITATIONS.md#gpu-and-validation-scope) cover energy, force and stress differences separately from this kernel contract.
+
 The optional Metal path computes complex `C_new = α op(A) op(B) + β C`. Each real component uses a pair of IEEE binary32 numbers, `hi + lo`, giving about 48 bits of significand precision. The host scales each matrix by a power of two before splitting it. The kernel uses compensated sums and products and compiles with Metal safe math mode and precise floating-point functions. The CPU routes use the arithmetic of their selected double-precision BLAS implementation.
 
 ## Elementwise error
@@ -14,7 +16,7 @@ RTOL = 8 (k + 2) 2⁻⁴⁸
 |C_GPU,ij − C_exact,ij| ≤ ATOL + RTOL S_ij
 ```
 
-This target scales with the operands even when cancellation makes the result small. The C tests use an independent FP64 reference, and the Fortran ABI tests include a quad-precision reference. With `VMB_CHECK=1`, the run computes a separate OpenBLAS result on the original inputs and accepts the GPU result only when every element is within the specified tolerance of that reference. Non-finite values or differences and invalid scales fail the comparison. A zero tolerance requires exact agreement. [Public header](../include/vmb.h)
+This target scales with the operands even when cancellation makes the result small. The C tests use an independent FP64 reference, and the Fortran ABI tests include a quad-precision reference. With `VMB_CHECK=1`, the run computes a separate OpenBLAS result on the original inputs and accepts the GPU result only when every element is within the specified tolerance of that reference. Non-finite values or differences and invalid scales fail the comparison. A zero tolerance requires exact agreement. A successful shadow check measures agreement with the OpenBLAS reference for that call. The exact-arithmetic bound above is the design target. [Public header](../include/vmb.h)
 
 ## Range and fallback
 
@@ -27,4 +29,4 @@ E ≤ 1000        so ≤ 1000        L finite and L ≥ 2⁻⁹⁰⁰
 
 The last inequality budgets binary32 underflow in the rescaled output. The overflow model covers conventional four-real-product complex multiplication. Algorithms such as 3M that first add operand components can form other intermediates outside this bound. These conservative tests can reject finite, computable products.
 
-Both `auto` and `force` apply the range checks. An unavailable device, invalid or trivial call, exceeded work or memory limit, rejected range, failed GPU execution, non-finite GPU result or failed shadow check leaves the caller's `C` untouched by the GPU. Only a successful `vmb_zgemm_try` writes it. The interposed `zgemm_` serves declined or failed attempts through the configured CPU ZGEMM route, using Accelerate for matching shapes or OpenBLAS otherwise. The report's `consumed` counts GPU results actually written, while `checked` counts shadow comparisons. [Configuration](CONFIGURATION.md) · [Numerical tests](../tests/test_zgemm.c)
+Both `auto` and `force` apply the range checks. An unavailable device, invalid or trivial call, exceeded work or memory limit, rejected range, failed GPU execution, non-finite GPU result or failed shadow check leaves the caller's `C` untouched by the GPU. Only a successful `vmb_zgemm_try` writes it. The interposed `zgemm_` serves declined or failed attempts through the configured CPU ZGEMM route, using Accelerate for matching shapes or OpenBLAS otherwise. The CPU fallback and the OpenBLAS shadow reference can therefore use different libraries. The report's `consumed` counts GPU results actually written, while `checked` counts shadow comparisons. [Configuration](CONFIGURATION.md) · [Numerical tests](../tests/test_zgemm.c)

@@ -10,10 +10,16 @@ It never decides whether the GPU is faster; that needs a benchmark.
 Standard library only. Reads files; writes only the explicitly named outputs.
 
   census   RUN_DIR [--region mn=16384,mnk=1.5e7 ...] [--output NEW.json]
-           [--replay NEW.tsv --label LABEL [--role select|holdout] [--top N]]
-  profile  RUN_DIR [--output NEW.json] [--top N]
+           [--replay NEW.tsv --label LABEL [--role select|holdout] [--top N]] [--per-rank]
+  profile  RUN_DIR [--output NEW.json] [--top N] [--per-rank]
            v0.5: merges rank-RRRRR.profile.json (DGEMV, DGEMM, FFTW) into one census:
            shares of rank time, call sites, FFT plan sizes and repeated planning.
+
+--per-rank (v0.11, #45) adds one row per rank after the usual lines: wall time from
+the rank report, ZGEMM from the telemetry, FFT planning and execution, DGEMV and
+DGEMM from the profile files, then the maximum, the mean and the slowest rank. A
+file a rank should have written and didn't is printed as "missing" (exit status 3),
+never as zero; "-" means the build wrote no profile files at all.
 """
 import argparse
 import json
@@ -179,6 +185,16 @@ def _run_wall(run_dir):
     return float(meta['elapsed_s']) if 'elapsed_s' in meta else None
 
 
+def _profile_doc(path):
+    """(rank, document) of one rank's profile file, checked against its file name."""
+    doc = json.loads(path.read_text())
+    rank = int(PROFILE_NAME.fullmatch(path.name).group(1))
+    if (doc.get('schema') != 'vmb.rank-profile.v1' or doc.get('complete') is not True
+            or doc.get('rank') != rank):
+        raise CensusError(f'{path.name}: not a complete vmb.rank-profile.v1 for rank {rank}')
+    return rank, doc
+
+
 def _site_key(site):
     return None if site is None else (site.get('image'), site.get('offset'))
 
@@ -212,14 +228,7 @@ def profile(run_dir, top=30):
     files = sorted(p for p in (run_dir / 'vmb-reports').iterdir() if PROFILE_NAME.fullmatch(p.name))
     if not files:
         raise CensusError('no rank profile files; was the run made with a profiling build?')
-    docs = {}
-    for path in files:
-        doc = json.loads(path.read_text())
-        rank = int(PROFILE_NAME.fullmatch(path.name).group(1))
-        if (doc.get('schema') != 'vmb.rank-profile.v1' or doc.get('complete') is not True
-                or doc.get('rank') != rank):
-            raise CensusError(f'{path.name}: not a complete vmb.rank-profile.v1 for rank {rank}')
-        docs[rank] = doc
+    docs = dict(_profile_doc(path) for path in files)
     levels = {d['level'] for d in docs.values()}
     attempts = {d['attempt_id'] for d in docs.values()}
     worlds = {d['world_size'] for d in docs.values()}
@@ -345,6 +354,124 @@ def profile(run_dir, top=30):
     return result
 
 
+REPORT_NAME = re.compile(r'rank-([0-9]{5})\.report\.json\Z')
+PER_RANK_COLUMNS = ('wall_s', 'zgemm_calls', 'zgemm_s', 'fft_plan_s', 'fft_execute_s', 'dgemv_s', 'dgemm_s')
+PER_RANK_SOURCE = {'wall_s': 'report.json', 'zgemm_calls': 'telemetry.tsv', 'zgemm_s': 'telemetry.tsv'}
+
+
+def _rank_wall(path):
+    """(rank, world size, wall seconds) from one rank report's start and end times."""
+    doc = json.loads(path.read_text())
+    rank = int(REPORT_NAME.fullmatch(path.name).group(1))
+    if (not isinstance(doc, dict) or doc.get('schema') != 'vmb.rank-report.v1'
+            or doc.get('complete') is not True or doc.get('rank') != rank):
+        raise CensusError(f'{path.name}: not a complete vmb.rank-report.v1 for rank {rank}')
+    times = doc.get('times')
+    if not (isinstance(times, dict)
+            and all(type(times.get(k)) in (int, float) and math.isfinite(times[k])
+                    for k in ('start_unix', 'end_unix'))
+            and 0 < times['start_unix'] <= times['end_unix']):
+        raise CensusError(f'{path.name}: malformed times')
+    return rank, doc.get('world_size'), times['end_unix'] - times['start_unix']
+
+
+def per_rank(run_dir):
+    """One row per rank, and the slowest rank (#45 Phase B: not only the mean across ranks).
+
+    wall_s is the rank report's end minus start; the ZGEMM columns are the rank's
+    telemetry; the FFT, DGEMV and DGEMM columns are its profile file's totals. A value
+    is None when its file is absent. It is listed in 'missing' when the rank should
+    have written the file: always for the report and the telemetry, and for the
+    profile only if some rank of the run has one ('profiled'). Nothing absent is
+    counted as zero, and the summary uses only the ranks that have the value."""
+    run_dir = Path(run_dir)
+    found = {'report.json': {}, 'telemetry.tsv': {}, 'profile.json': {}}
+    for path in sorted((run_dir / 'vmb-reports').iterdir()):
+        for kind, pattern in (('report.json', REPORT_NAME), ('telemetry.tsv', NAME),
+                              ('profile.json', PROFILE_NAME)):
+            match = pattern.fullmatch(path.name)
+            if match:
+                found[kind][int(match.group(1))] = path
+    if not any(found.values()):
+        raise CensusError('no rank files; was VMB_TELEMETRY=rank set?')
+    walls, worlds = {}, set()
+    for path in found['report.json'].values():
+        rank, world, wall = _rank_wall(path)
+        walls[rank] = wall
+        worlds.add(world)
+    docs = dict(_profile_doc(path) for path in found['profile.json'].values())
+    worlds.update(doc.get('world_size') for doc in docs.values())
+    if len(worlds) > 1 or any(type(w) is not int or w < 1 for w in worlds):
+        raise CensusError('rank files disagree on the world size')
+    world = worlds.pop() if worlds else None
+    ranks = sorted(set().union(*found.values(), range(world or 0)))
+    profiled = bool(docs)
+    rows, missing, dropped = [], [], 0
+    for rank in ranks:
+        row = {'rank': rank, **dict.fromkeys(PER_RANK_COLUMNS)}
+        if rank in walls:
+            row['wall_s'] = walls[rank]
+        if rank in found['telemetry.tsv']:
+            shapes, lost = read_telemetry(found['telemetry.tsv'][rank])
+            dropped += lost
+            row['zgemm_calls'] = sum(s['count'] for s in shapes)
+            row['zgemm_s'] = sum(s['total_s'] for s in shapes)
+        if rank in docs:
+            fftw, blas = docs[rank]['fftw']['totals'], docs[rank]['blas']['totals']
+            row.update(fft_plan_s=fftw['plan_seconds'], fft_execute_s=fftw['execute_seconds'],
+                       dgemv_s=blas['dgemv']['seconds'], dgemm_s=blas['dgemm']['seconds'])
+        missing += [{'rank': rank, 'file': kind} for kind in found
+                    if rank not in found[kind] and (profiled or kind != 'profile.json')]
+        rows.append(row)
+    summary = {}
+    for column in PER_RANK_COLUMNS:
+        values = [row[column] for row in rows if row[column] is not None]
+        if values:
+            mean = sum(values) / len(values)
+            summary[column] = {'ranks': len(values), 'max': max(values), 'mean': mean,
+                               'max_over_mean': max(values) / mean if mean else None}
+    timed = [row for row in rows if row['wall_s'] is not None]
+    slowest = max(timed, key=lambda row: (row['wall_s'], -row['rank']))['rank'] if timed else None
+    return {'schema': 'vmb.per-rank.v1', 'run_dir': str(run_dir), 'world_size': world,
+            'profiled': profiled, 'rows': rows, 'missing': missing, 'slowest_rank': slowest,
+            'zgemm_dropped_shapes': dropped, 'summary': summary}
+
+
+def per_rank_lines(table):
+    """The --per-rank text: a tab-separated table, the summary rows and the notes."""
+    absent = {(m['rank'], m['file']) for m in table['missing']}
+
+    def cell(value, column, rank=None):
+        if value is None:
+            if rank is None:
+                return '-'
+            return 'missing' if (rank, PER_RANK_SOURCE.get(column, 'profile.json')) in absent else '-'
+        return str(value) if isinstance(value, int) else f'{value:.3f}'
+
+    lines = ['\t'.join(('rank',) + PER_RANK_COLUMNS)]
+    for row in table['rows']:
+        lines.append('\t'.join([str(row['rank'])] + [cell(row[c], c, row['rank']) for c in PER_RANK_COLUMNS]))
+    for name in ('max', 'mean', 'max_over_mean'):
+        lines.append('\t'.join([name.replace('_over_', '/')]
+                               + [cell(table['summary'].get(c, {}).get(name), c) for c in PER_RANK_COLUMNS]))
+    if table['slowest_rank'] is not None:
+        wall = next(r['wall_s'] for r in table['rows'] if r['rank'] == table['slowest_rank'])
+        lines.append(f"slowest rank by wall time: {table['slowest_rank']} ({wall:.3f} s)")
+    if table['zgemm_dropped_shapes']:
+        lines.append(f"zgemm telemetry dropped {table['zgemm_dropped_shapes']} shapes: its totals are a lower bound")
+    for m in table['missing']:
+        lines.append(f"missing: rank {m['rank']} {m['file']}")
+    return lines
+
+
+def _per_rank_cli(run_dir):
+    try:
+        return per_rank(run_dir)
+    except (CensusError, OSError, ValueError, KeyError, TypeError) as exc:
+        print(f'per-rank table failed: {exc}', file=sys.stderr)
+        return None
+
+
 def replay_rows(shapes, label, role, top, region=None):
     """Rows for bench/shape_replay in the bench/shapes-v0.2.tsv column format."""
     rows = []
@@ -376,10 +503,12 @@ def main(argv=None):
     c.add_argument('--label', default='observed')
     c.add_argument('--role', choices=('select', 'holdout'), default='select')
     c.add_argument('--top', type=int, default=12)
+    c.add_argument('--per-rank', action='store_true', help='add one row per rank and the slowest rank')
     pr = sub.add_parser('profile')
     pr.add_argument('run_dir', type=Path)
     pr.add_argument('--output', type=Path, help='new JSON file; never overwritten')
     pr.add_argument('--top', type=int, default=30)
+    pr.add_argument('--per-rank', action='store_true', help='add one row per rank and the slowest rank')
     args = parser.parse_args(argv)
     if args.command == 'profile':
         try:
@@ -387,6 +516,11 @@ def main(argv=None):
         except (CensusError, OSError, ValueError, KeyError) as exc:
             print(f'profile census failed: {exc}', file=sys.stderr)
             return 1
+        table = _per_rank_cli(args.run_dir) if args.per_rank else None
+        if args.per_rank and table is None:
+            return 1
+        if table:
+            result['per_rank'] = table
         if args.output:
             with open(args.output, 'x') as handle:
                 json.dump(result, handle, indent=1, sort_keys=True)
@@ -401,6 +535,10 @@ def main(argv=None):
                   f"share={pct(ops[op]['share_of_rank_time'])}")
         print(f"fftw: plans={f['plans']} plan_share={pct(f['plan_share_of_rank_time'])} "
               f"executes={f['executes']} execute_share={pct(f['execute_share_of_rank_time'])}")
+        if table:
+            print('\n'.join(per_rank_lines(table)))
+            if table['missing']:
+                return 3
         return 0 if (result['reconciliation'] or {}).get('agrees', True) else 3
     try:
         result = census(args.run_dir, args.region or [DEFAULT_REGION])
@@ -408,6 +546,11 @@ def main(argv=None):
         print(f'census failed: {exc}', file=sys.stderr)
         return 1
     shapes = result.pop('_shapes')
+    table = _per_rank_cli(args.run_dir) if args.per_rank else None
+    if args.per_rank and table is None:
+        return 1
+    if table:
+        result['per_rank'] = table
     if args.output:
         with open(args.output, 'x') as handle:
             json.dump(result, handle, indent=1, sort_keys=True)
@@ -431,6 +574,10 @@ def main(argv=None):
         print(f"region {entry['region']}: shapes={entry['shapes']} calls={entry['calls']} "
               f"share_of_zgemm={entry['share_of_zgemm_time']:.4f} "
               f"upper_bound_share_of_rank_time={'n/a' if bound is None else f'{bound:.4f}'}")
+    if table:
+        print('\n'.join(per_rank_lines(table)))
+        if table['missing']:
+            return 3
     return 0 if (result['reconciliation'] or {}).get('agrees', True) else 3
 
 
