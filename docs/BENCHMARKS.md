@@ -1,6 +1,6 @@
 # Measured performance
 
-On a 12-atom anatase TiO₂ cell, the measured CPU configuration T reduced the mean time to an electronically converged HSE06 solution from 14.6 to 5.6 hours on an M3 Max MacBook Pro. The same workload ran 2.50× as fast as its reference on an M5 Pro Mac mini. [ChemRxiv v2](https://doi.org/10.26434/chemrxiv.15012987/v2) covers both hosts through v0.10. The v0.11 and v0.12 results below come from the [development records](#scientific-records).
+On a 12-atom anatase TiO₂ cell, the measured CPU configuration T reduced the mean time to an electronically converged HSE06 solution from 14.6 to 5.6 hours on an M3 Max MacBook Pro. The same workload ran 2.50× as fast as its reference on an M5 Pro Mac mini. [ChemRxiv v2](https://doi.org/10.26434/chemrxiv.15012987/v2) covers both hosts through v0.10. The [v0.12.0 dataset](https://doi.org/10.5281/zenodo.25655629) also includes the [v0.11 and v0.12 records](#scientific-records).
 
 Ratios are reference time divided by T time. Values below one mean T took longer. The table uses the OpenBLAS and Homebrew FFTW reference on each host.
 

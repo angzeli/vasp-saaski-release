@@ -10,7 +10,8 @@
 
 <p align="center">
   <a href="https://doi.org/10.26434/chemrxiv.15012987/v2"><img src="https://img.shields.io/badge/Preprint-ChemRxiv-B45309?style=flat-square" alt="ChemRxiv"></a>
-  <a href="https://doi.org/10.5281/zenodo.24648969"><img src="https://img.shields.io/badge/Software-Zenodo-1682D4?style=flat-square" alt="SAASKI software concept DOI"></a>
+  <a href="https://doi.org/10.5281/zenodo.25655531"><img src="https://img.shields.io/badge/Software-Zenodo-1682D4?style=flat-square" alt="SAASKI v0.12.0 software DOI"></a>
+  <a href="https://doi.org/10.5281/zenodo.25655629"><img src="https://img.shields.io/badge/Dataset-Zenodo-1682D4?style=flat-square" alt="SAASKI v0.12.0 benchmark dataset DOI"></a>
   <a href="https://github.com/angzeli/vasp-saaski-publication"><img src="https://img.shields.io/badge/Publication-GitHub-24292F?style=flat-square&logo=github" alt="Publication"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6B7280?style=flat-square" alt="License"></a>
 </p>
@@ -80,9 +81,9 @@ vasp-saaski-release/
 
 ## Publication and citation
 
-**Software.** Cite Angze Li, *vasp-saaski: kernel-library interposition for VASP on Apple Silicon*, v0.12.0 (2026), with the [original source commit](https://github.com/angzeli/vasp-saaski/commit/8e25c4b7330714d4790d7198c40a61cded599cbd). This distribution has its own Git history. The [Zenodo concept DOI](https://doi.org/10.5281/zenodo.24648969) covers the software series. No version-specific DOI has been verified for v0.12.0. [Citation metadata](CITATION.cff) · [v0.10.0 archive](https://doi.org/10.5281/zenodo.24861825)
+**Software.** Cite Angze Li, *vasp-saaski: kernel-library interposition for VASP on Apple Silicon*, v0.12.0 (2026). Zenodo. [10.5281/zenodo.25655531](https://doi.org/10.5281/zenodo.25655531). The [development commit](https://github.com/angzeli/vasp-saaski/commit/8e25c4b7330714d4790d7198c40a61cded599cbd) and the [archived distribution](RELEASE-PROVENANCE.txt) have separate Git histories. The [Zenodo concept DOI](https://doi.org/10.5281/zenodo.24648969) covers the software series. [Citation metadata](CITATION.cff) · [v0.10.0 archive](https://doi.org/10.5281/zenodo.24861825)
 
-**Data.** The [v0.10 benchmark archive](https://doi.org/10.5281/zenodo.24988868) covers the earlier studies. For v0.11 and v0.12 see the [pinned results and data](https://github.com/angzeli/vasp-saaski/tree/8e25c4b7330714d4790d7198c40a61cded599cbd/docs) and the [evidence guide](docs/BENCHMARKS.md#scientific-records).
+**Data.** Cite Angze Li, *SAASKI benchmark records: results documents, extracted data and VASP outputs*, v0.12.0 (2026). Zenodo. [10.5281/zenodo.25655629](https://doi.org/10.5281/zenodo.25655629). This cumulative dataset extends the [v0.10 benchmark archive](https://doi.org/10.5281/zenodo.24988868) with the v0.11 and v0.12 studies. See the [pinned results and data](https://github.com/angzeli/vasp-saaski/tree/8e25c4b7330714d4790d7198c40a61cded599cbd/docs) and the [evidence guide](docs/BENCHMARKS.md#scientific-records).
 
 **Manuscript.** Angze Li, *Source-Unmodified Acceleration on Apple Silicon via Kernel-Library Interposition (SAASKI): Faster Hybrid-DFT Calculations with VASP*. [ChemRxiv v2](https://doi.org/10.26434/chemrxiv.15012987/v2) (2026) covers both hosts through v0.10. [Supporting information (PDF)](https://github.com/angzeli/vasp-saaski-publication/blob/b42517887f81732c118ae52d0ff1eef407492f1c/chemrxiv-v2/supporting-information.pdf) · [Per-run table](https://github.com/angzeli/vasp-saaski-publication/blob/b42517887f81732c118ae52d0ff1eef407492f1c/chemrxiv-v2/supplement/runs.tsv) · [ChemRxiv v1](https://doi.org/10.26434/chemrxiv.15012987/v1)
 

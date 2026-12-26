@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "Cite SAASKI v0.12.0 with its original source commit. The Zenodo DOI identifies the software series. Cite ChemRxiv v2 for the study through v0.10."
+message: "Cite the software DOI for SAASKI v0.12.0. Cite the dataset separately when using the benchmark records. ChemRxiv v2 covers the studies through v0.10."
 title: "vasp-saaski: kernel-library interposition for VASP on Apple Silicon"
 type: software
 authors:
@@ -8,6 +8,7 @@ authors:
     affiliation: Imperial College London
     orcid: "https://orcid.org/0009-0007-9274-1613"
 version: 0.12.0
+doi: "10.5281/zenodo.25655531"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.24648969"
@@ -38,8 +39,8 @@ references:
         given-names: Angze
     title: "SAASKI benchmark records: results documents, extracted data and VASP outputs"
     year: 2026
-    version: "v0.10"
-    doi: "10.5281/zenodo.24988868"
+    version: "v0.12.0"
+    doi: "10.5281/zenodo.25655629"
 keywords:
   - VASP
   - Apple Silicon

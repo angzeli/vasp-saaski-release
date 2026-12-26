@@ -24,7 +24,9 @@ libvmb at 2f0136d6f1ecd37d8185b8352b7fcc2a27df63c4. Its header declares
 
 Citation and evidence (checked 2026-12-26)
 Software concept DOI        https://doi.org/10.5281/zenodo.24648969
-v0.12.0 software DOI        Unverified. Cite the source commit.
+v0.12.0 software DOI        https://doi.org/10.5281/zenodo.25655531
+v0.12.0 benchmark dataset   https://doi.org/10.5281/zenodo.25655629
+Archived distribution       https://github.com/angzeli/vasp-saaski-release/commit/f8f80fa4feeec6dd5bf40e62cbbe79aff24a5363
 v0.10.0 software record     https://doi.org/10.5281/zenodo.24861825
 Benchmarks through v0.10    https://doi.org/10.5281/zenodo.24988868
 Associated preprint (v2)    https://doi.org/10.26434/chemrxiv.15012987/v2
@@ -32,9 +34,12 @@ Historical preprint (v1)    https://doi.org/10.26434/chemrxiv.15012987/v1
 
 The v0.10.0 software record lists vasp-saaski-release-v0.10.0.zip and
 saaski-records-v0.10.0.zip. The latter also appears in the v0.10 dataset.
-ChemRxiv v2 covers work through v0.10. For v0.11 and v0.12 use the results
-documents, extracted tables and archived outputs in the pinned development
-tree. These scientific records are outside this distribution.
+
+The v0.12.0 software record contains vasp-saaski-release-v0.12.0.zip from
+the distribution commit linked above. Its citation files predate the two
+v0.12.0 DOIs. The separate dataset, saaski-records-v0.12.0.zip, contains
+the results documents, tables and outputs through v0.12 from the pinned
+development tree. ChemRxiv v2 covers the studies through v0.10.
 https://github.com/angzeli/vasp-saaski/tree/8e25c4b7330714d4790d7198c40a61cded599cbd/docs
 
 Source digest
