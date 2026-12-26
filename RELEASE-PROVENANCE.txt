@@ -5,16 +5,16 @@ Development tag             v0.12.0
 Development release date    2026-12-26
 Peeled source commit        8e25c4b7330714d4790d7198c40a61cded599cbd
 Original source SHA-256     1f78c186fdf9375b5b97dbd3fe4c9ab40214ae8e484c2bd0cdb3e03067cc761a
-Development source          https://github.com/angzeli/vasp-saaski/commit/8e25c4b7330714d4790d7198c40a61cded599cbd
 Distribution repository     https://github.com/angzeli/vasp-saaski-release
+Public release              https://github.com/angzeli/vasp-saaski-release/releases/tag/v0.12.0
+Public tag v0.12.0          3a84597d710b8f01f8ae6497284ad5333225f342
 
 Distribution scope
 The export preserves the tracked bytes and executable modes of 61 paths
 from the development commit, comprising Makefile and the contents of src/,
 include/, scripts/, tests/ and bench/. This repository has its own history,
-citation, licence, README, changelog and seven guides. The tag and date above
-identify the original development release. They do not establish a tag in
-this repository.
+citation, licence, README, changelog and seven guides. The development
+commit, public tag and Zenodo software ZIP have distinct Git identities.
 
 The numerical sources and Makefile are unchanged from v0.9.0. v0.11.0
 updated tools and tests. Among the 61 paths only the version in include/vmb.h
@@ -26,7 +26,7 @@ Citation and evidence (checked 2026-12-26)
 Software concept DOI        https://doi.org/10.5281/zenodo.24648969
 v0.12.0 software DOI        https://doi.org/10.5281/zenodo.25655531
 v0.12.0 benchmark dataset   https://doi.org/10.5281/zenodo.25655629
-Archived distribution       https://github.com/angzeli/vasp-saaski-release/commit/f8f80fa4feeec6dd5bf40e62cbbe79aff24a5363
+Zenodo software ZIP commit  f8f80fa4feeec6dd5bf40e62cbbe79aff24a5363
 v0.10.0 software record     https://doi.org/10.5281/zenodo.24861825
 Benchmarks through v0.10    https://doi.org/10.5281/zenodo.24988868
 Associated preprint (v2)    https://doi.org/10.26434/chemrxiv.15012987/v2
@@ -36,11 +36,12 @@ The v0.10.0 software record lists vasp-saaski-release-v0.10.0.zip and
 saaski-records-v0.10.0.zip. The latter also appears in the v0.10 dataset.
 
 The v0.12.0 software record contains vasp-saaski-release-v0.12.0.zip from
-the distribution commit linked above. Its citation files predate the two
-v0.12.0 DOIs. The separate dataset, saaski-records-v0.12.0.zip, contains
-the results documents, tables and outputs through v0.12 from the pinned
-development tree. ChemRxiv v2 covers the studies through v0.10.
-https://github.com/angzeli/vasp-saaski/tree/8e25c4b7330714d4790d7198c40a61cded599cbd/docs
+the ZIP commit above. Its citation files predate the two v0.12.0 DOIs.
+The public tag includes the DOI updates. The separate benchmark dataset
+is saaski-records-v0.12.0.zip from the development commit above. Under
+saaski-records-v0.12.0/docs/ the RESULTS-v0.*.md reports cover studies
+through v0.12. See data/README.md for the tables and data/outputs/ for
+the run files. ChemRxiv v2 covers the studies through v0.10.
 
 Source digest
 Run scripts/source-digest.sh from the distribution. The released procedure

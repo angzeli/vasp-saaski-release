@@ -16,7 +16,7 @@ identifiers:
 date-released: 2026-12-26
 license: MIT
 repository-code: "https://github.com/angzeli/vasp-saaski-release"
-url: "https://github.com/angzeli/vasp-saaski/commit/8e25c4b7330714d4790d7198c40a61cded599cbd"
+url: "https://github.com/angzeli/vasp-saaski-release/releases/tag/v0.12.0"
 abstract: >-
   SAASKI routes BLAS calls and reuses FFT plans in standard, Gamma-only and
   noncollinear builds of VASP 6.6.1 on Apple Silicon. This source distribution

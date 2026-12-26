@@ -2,7 +2,7 @@
 
 ## v0.12.0 (26 December 2026)
 
-- The [development release](https://github.com/angzeli/vasp-saaski/commit/8e25c4b7330714d4790d7198c40a61cded599cbd) updates the version in `include/vmb.h`. The numerical implementation, routing defaults, tools and tests are unchanged from v0.11.0. The measurements continue to use the earlier CPU configuration T. [Build identity](RELEASE-PROVENANCE.txt)
+- The [v0.12.0 release](https://github.com/angzeli/vasp-saaski-release/releases/tag/v0.12.0) updates the version in `include/vmb.h`. The numerical implementation, routing defaults, tools and tests are unchanged from v0.11.0. The measurements continue to use the earlier CPU configuration T. [Build identity](RELEASE-PROVENANCE.txt)
 - New comparisons cover PBE0, r2SCAN, workflow types, run settings and eight further predictions. On 12-atom TiO₂, converged HSE06 ran 1.294× as fast as the fastest fixed build tested there on M5 Pro. T was slower than stock on NiO, CO on Cu(111) and guanine. Nine fixed-length ionic comparisons needed separate checks. [Measurements and validation limits](docs/BENCHMARKS.md#v012-workloads-and-settings)
 - Zenodo archives the [v0.12.0 source distribution](https://doi.org/10.5281/zenodo.25655531) and [benchmark records through v0.12](https://doi.org/10.5281/zenodo.25655629) separately.
 
